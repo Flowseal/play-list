@@ -1,7 +1,11 @@
 from beanie import Document
+from enum import Enum
+
+class Provider(Enum):
+    DISCORD = "Discord"
 
 class AuthProvider(Document):
-    name: str
+    name: Provider
     url: str
     image_url: str
     client_id: str
