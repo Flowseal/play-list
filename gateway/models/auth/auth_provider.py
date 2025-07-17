@@ -10,4 +10,4 @@ class AuthProvider(Document):
     is_active: bool = True
     
     class Settings:
-        name = "auth_providers"
+        name = "providers"

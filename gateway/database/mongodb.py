@@ -10,9 +10,7 @@ client: AsyncIOMotorClient = None
 async def connect_to_mongo():
     global client
 
-    client = AsyncIOMotorClient(
-        f"mongodb://{os.getenv('MONGO_ROOT_USERNAME')}:{os.getenv('MONGO_ROOT_PASSWORD')}@localhost:27017"
-    )
+    client = AsyncIOMotorClient(os.getenv("MONGO_CONNECTION_STRING"))
 
     await init_beanie(
         database=client.auth,
