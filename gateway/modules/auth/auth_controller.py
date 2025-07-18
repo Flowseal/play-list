@@ -1,10 +1,15 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter
 from fastapi.responses import JSONResponse, RedirectResponse
 
+from models.auth import Provider
 from .auth_service import AuthService
+from .providers import ProviderProtocol, DiscordProvider
 
 router = APIRouter()
 service = AuthService()
+providers: dict[str, ProviderProtocol] = {
+    Provider.DISCORD: DiscordProvider(service)
+}
 
 
 @router.get("/providers")
@@ -24,13 +29,13 @@ async def get_available_providers():
 
 @router.get("/discord")
 async def discord_auth():
-    discord_auth_url = await service.initiate_discord_auth()
-    return RedirectResponse(url=discord_auth_url)
+    auth_url = await providers[Provider.DISCORD].get_auth_url()
+    return RedirectResponse(url=auth_url)
 
 
 @router.get("/discord/callback")
 async def discord_callback(code: str, state: str):
-    user = await service.handle_discord_callback(code, state)
+    user = await providers[Provider.DISCORD].handle_callback(code, state)
     
     return JSONResponse(content={
         "user": {
