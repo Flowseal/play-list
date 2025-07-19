@@ -3,6 +3,7 @@ from enum import Enum
 
 class Provider(Enum):
     DISCORD = "Discord"
+    TWITCH = "Twitch"
 
 class AuthProvider(Document):
     name: Provider
