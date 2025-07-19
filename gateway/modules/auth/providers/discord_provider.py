@@ -102,7 +102,7 @@ class DiscordProvider:
             existing_user.avatar_url = avatar_url or existing_user.avatar_url
             existing_user.username = username
             existing_user.email = email
-            existing_user.save()
+            await existing_user.save()
             return existing_user
         
         new_user = User(
