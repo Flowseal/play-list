@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Request, Response, HTTPException
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from models.auth import Provider
@@ -35,18 +35,12 @@ async def discord_auth():
 
 
 @router.get("/discord/callback")
-async def discord_callback(code: str, state: str):
+async def discord_callback(response: Response, code: str, state: str):
     user = await providers[Provider.DISCORD].handle_callback(code, state)
+    service.set_access_token(response, user)
+    service.set_refresh_token(response, user)
     
-    return JSONResponse(content={
-        "user": {
-            "id": str(user.id),
-            "username": user.username,
-            "email": user.email,
-            "avatar_url": user.avatar_url,
-            "created_at": user.created_at.isoformat()
-        }
-    })
+    return {"message": "OK"}
 
 
 @router.get("/twitch")
@@ -56,15 +50,23 @@ async def twitch_auth():
 
 
 @router.get("/twitch/callback")
-async def twitch_callback(code: str, state: str):
+async def twitch_callback(response: Response, code: str, state: str):
     user = await providers[Provider.TWITCH].handle_callback(code, state)
+    service.set_access_token(response, user)
+    service.set_refresh_token(response, user)
     
-    return JSONResponse(content={
-        "user": {
-            "id": str(user.id),
-            "username": user.username,
-            "email": user.email,
-            "avatar_url": user.avatar_url,
-            "created_at": user.created_at.isoformat()
-        }
-    })
+    return {"message": "OK"}
+
+
+@router.post("/refresh")
+async def refresh_token(request: Request, response: Response):
+    refresh_token = request.cookies.get("refresh_token")
+    if not refresh_token:
+        raise HTTPException(status_code=401, detail="Refresh token not found")
+    
+    try:
+        user = await service.refresh_access_token(refresh_token)
+        service.set_access_token(response, user)
+        return {"message": "Token refreshed successfully"}
+    except Exception as e:
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
