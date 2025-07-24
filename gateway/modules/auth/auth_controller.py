@@ -1,20 +1,15 @@
-from fastapi import APIRouter, Request, Response, HTTPException
+from fastapi import APIRouter, Request, Response, HTTPException, Depends
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from models.auth import Provider
 from .auth_service import AuthService
-from .providers import ProviderProtocol, DiscordProvider, TwitchProvider
+from .providers import DiscordProvider, TwitchProvider
 
 router = APIRouter()
-service = AuthService()
-providers: dict[str, ProviderProtocol] = {
-    Provider.DISCORD: DiscordProvider(service),
-    Provider.TWITCH: TwitchProvider(service)
-}
 
 
 @router.get("/providers")
-async def get_available_providers():
+async def get_available_providers(service: AuthService = Depends()):
     providers = await service.get_available_providers()
     return JSONResponse(content={
         "providers": [
@@ -29,14 +24,14 @@ async def get_available_providers():
 
 
 @router.get("/discord")
-async def discord_auth():
-    auth_url = await providers[Provider.DISCORD].get_auth_url()
+async def discord_auth(discord_provider: DiscordProvider = Depends()):
+    auth_url = await discord_provider.get_auth_url()
     return RedirectResponse(url=auth_url)
 
 
 @router.get("/discord/callback")
-async def discord_callback(response: Response, code: str, state: str):
-    user = await providers[Provider.DISCORD].handle_callback(code, state)
+async def discord_callback(response: Response, code: str, state: str, discord_provider: DiscordProvider = Depends(), service: AuthService = Depends()):
+    user = await discord_provider.handle_callback(code, state)
     service.set_access_token(response, user)
     service.set_refresh_token(response, user)
     
@@ -44,14 +39,14 @@ async def discord_callback(response: Response, code: str, state: str):
 
 
 @router.get("/twitch")
-async def twitch_auth():
-    auth_url = await providers[Provider.TWITCH].get_auth_url()
+async def twitch_auth(twitch_provider: TwitchProvider = Depends()):
+    auth_url = await twitch_provider.get_auth_url()
     return RedirectResponse(url=auth_url)
 
 
 @router.get("/twitch/callback")
-async def twitch_callback(response: Response, code: str, state: str):
-    user = await providers[Provider.TWITCH].handle_callback(code, state)
+async def twitch_callback(response: Response, code: str, state: str, twitch_provider: TwitchProvider = Depends(), service: AuthService = Depends()):
+    user = await twitch_provider.handle_callback(code, state)
     service.set_access_token(response, user)
     service.set_refresh_token(response, user)
     
@@ -59,7 +54,7 @@ async def twitch_callback(response: Response, code: str, state: str):
 
 
 @router.post("/refresh")
-async def refresh_token(request: Request, response: Response):
+async def refresh_token(request: Request, response: Response, service: AuthService = Depends()):
     refresh_token = request.cookies.get("refresh_token")
     if not refresh_token:
         raise HTTPException(status_code=401, detail="Refresh token not found")

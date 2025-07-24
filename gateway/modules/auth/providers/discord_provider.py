@@ -1,15 +1,17 @@
 import httpx
 from urllib.parse import urlencode
 from uuid import uuid4
-from fastapi import HTTPException
+from fastapi import HTTPException, Depends
 
 from models.auth import AuthProvider, Provider, User
-from ..auth_service import AuthService
+from repositories.auth_repository import AuthRepository
+
+states: list[str] = []
+
 
 class DiscordProvider:
-    def __init__(self, service: AuthService):
-        self.service = service
-        self._state_store = {}
+    def __init__(self, auth_repository: AuthRepository = Depends()):
+        self.auth_repository = auth_repository
 
     async def get_auth_url(self) -> str:
         provider = await AuthProvider.find_one(AuthProvider.name == Provider.DISCORD)
@@ -18,7 +20,7 @@ class DiscordProvider:
             raise HTTPException(status_code=500, detail="Discord auth is not allowed")
         
         state = str(uuid4())
-        self._state_store[state] = True
+        states.append(state)
         
         params = {
             "client_id": provider.client_id,
@@ -35,10 +37,10 @@ class DiscordProvider:
         if not code:
             raise HTTPException(status_code=400, detail="Authorization code not provided")
         
-        if not state or state not in self._state_store:
+        if not state or state not in states:
             raise HTTPException(status_code=400, detail="Invalid or missing state parameter")
         
-        del self._state_store[state]
+        states.remove(state)
         
         provider = await AuthProvider.find_one(AuthProvider.name == Provider.DISCORD)
         
@@ -93,7 +95,7 @@ class DiscordProvider:
         email = discord_user["email"]
         avatar_url = f"https://cdn.discordapp.com/avatars/{discord_user['id']}/{discord_user['avatar']}.png" if discord_user.get("avatar") else None
         
-        existing_user = await self.service.get_user_by_provider_data(
+        existing_user = await self.auth_repository.get_user_by_provider_data(
             str(provider.id), 
             discord_user["id"]
         )
@@ -113,4 +115,4 @@ class DiscordProvider:
             provider_user_id=discord_user["id"]
         )
         
-        return await self.service.create_user(new_user)
+        return await self.auth_repository.create_user(new_user)
