@@ -95,24 +95,10 @@ class DiscordProvider:
         email = discord_user["email"]
         avatar_url = f"https://cdn.discordapp.com/avatars/{discord_user['id']}/{discord_user['avatar']}.png" if discord_user.get("avatar") else None
         
-        existing_user = await self.auth_repository.get_user_by_provider_data(
-            str(provider.id), 
-            discord_user["id"]
-        )
-        
-        if existing_user:
-            existing_user.avatar_url = avatar_url or existing_user.avatar_url
-            existing_user.username = username
-            existing_user.email = email
-            await existing_user.save()
-            return existing_user
-        
-        new_user = User(
+        return await self.auth_repository.create_or_update_user(
             username=username,
             email=email,
             avatar_url=avatar_url,
             provider_id=str(provider.id),
             provider_user_id=discord_user["id"]
         )
-        
-        return await self.auth_repository.create_user(new_user)
