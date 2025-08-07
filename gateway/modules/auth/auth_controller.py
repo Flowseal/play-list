@@ -1,7 +1,6 @@
 from fastapi import APIRouter, Request, Response, HTTPException, Depends
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from models.auth import Provider
 from .auth_service import AuthService
 from .providers import DiscordProvider, TwitchProvider
 
@@ -35,7 +34,7 @@ async def discord_callback(response: Response, code: str, state: str, discord_pr
     service.set_access_token(response, user)
     service.set_refresh_token(response, user)
     
-    return {"message": "OK"}
+    return user.model_dump(mode="json")
 
 
 @router.get("/twitch")
@@ -50,7 +49,7 @@ async def twitch_callback(response: Response, code: str, state: str, twitch_prov
     service.set_access_token(response, user)
     service.set_refresh_token(response, user)
     
-    return {"message": "OK"}
+    return user.model_dump(mode="json")
 
 
 @router.post("/refresh")
@@ -59,9 +58,7 @@ async def refresh_token(request: Request, response: Response, service: AuthServi
     if not refresh_token:
         raise HTTPException(status_code=401, detail="Refresh token not found")
     
-    try:
-        user = await service.refresh_access_token(refresh_token)
-        service.set_access_token(response, user)
-        return {"message": "Token refreshed successfully"}
-    except Exception as e:
-        raise HTTPException(status_code=401, detail="Invalid refresh token")
+    user = await service.refresh_access_token(refresh_token)
+    service.set_access_token(response, user)
+    
+    return user.model_dump(mode="json")

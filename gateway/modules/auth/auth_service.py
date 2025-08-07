@@ -1,7 +1,7 @@
 import os
 import jwt
 from datetime import datetime, timedelta, timezone
-from fastapi import Response, Depends
+from fastapi import Response, HTTPException, Depends
 
 from models.auth import User, AuthProvider
 from repositories.auth_repository import AuthRepository
@@ -26,6 +26,9 @@ class AuthService:
             
             if not user:
                 raise jwt.InvalidTokenError("User not found")
+            
+            if user.suspended:
+                raise HTTPException(status_code=403, detail="User is suspended")
             
             return user
         except jwt.ExpiredSignatureError:

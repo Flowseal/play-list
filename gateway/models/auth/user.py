@@ -5,9 +5,9 @@ from typing import Optional
 from datetime import datetime, timezone
 
 class Role(Enum):
-    ADMIN = "admin"
-    MODER = "moder"
-    USER = "user"
+    admin = "admin"
+    moder = "moder"
+    user = "user"
 
 class User(Document):
     username: str
@@ -15,7 +15,7 @@ class User(Document):
     avatar_url: Optional[str] = None
     provider_id: str
     provider_user_id: str
-    role: Role = Role.USER
+    role: Role = Role.user
     suspended: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     
