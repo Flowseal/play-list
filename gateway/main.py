@@ -1,7 +1,3 @@
-import os
-from dotenv import load_dotenv
-load_dotenv()
-
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic_core import ValidationError
@@ -11,6 +7,7 @@ from contextlib import asynccontextmanager
 from handlers import http_error_handler, validation_error_handler
 from database.mongodb import connect_to_mongo, close_mongo_connection
 from modules.auth import auth_controller
+from gateway.settings import settings
 
 
 @asynccontextmanager
@@ -30,15 +27,12 @@ def get_application() -> FastAPI:
     application.add_exception_handler(HTTPException, http_error_handler)
     application.add_exception_handler(ValidationError, validation_error_handler)
 
-    origins = [
-        "http://localhost:5173",
-        "http://localhost:8080",
-    ]
-
-    if os.getenv("DOMAIN"):
+    origins = settings.cors_origins.copy()
+    
+    if settings.domain:
         origins.extend([
-            f"https://{os.getenv('DOMAIN')}",
-            f"https://*.{os.getenv('DOMAIN')}"
+            f"https://{settings.domain}",
+            f"https://*.{settings.domain}"
         ])
     
     application.add_middleware(
@@ -52,7 +46,7 @@ def get_application() -> FastAPI:
     return application
 
 
-## Force colorama init for WinOS
+# Force colorama init for WinOS
 colorama_init()
 
 app = get_application()

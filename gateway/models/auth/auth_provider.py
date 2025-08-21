@@ -1,5 +1,7 @@
 from beanie import Document
-from typing import Optional
+from pydantic import BaseModel
+from typing import List, Optional
+
 
 class AuthProvider(Document):
     name: str
@@ -18,3 +20,12 @@ class AuthProvider(Document):
     
     class Settings:
         name = "providers"
+
+    
+class ProviderResponse(BaseModel):
+    name: str
+    image_url: str
+
+
+class ProvidersListResponse(BaseModel):
+    providers: List[ProviderResponse]

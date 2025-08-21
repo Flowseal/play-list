@@ -1,13 +1,15 @@
 from enum import Enum
 from beanie import Document
-from pydantic import Field
+from pydantic import BaseModel, Field
 from typing import Optional
 from datetime import datetime, timezone
+
 
 class Role(Enum):
     admin = "admin"
     moder = "moder"
     user = "user"
+
 
 class User(Document):
     username: str
@@ -21,3 +23,16 @@ class User(Document):
     
     class Settings:
         name = "users"
+
+
+class UserResponse(BaseModel):
+    id: str
+    username: str
+    email: Optional[str] = None
+    avatar_url: Optional[str] = None
+    role: Role
+    suspended: bool
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
