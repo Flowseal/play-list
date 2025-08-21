@@ -19,18 +19,20 @@ async def get_available_providers(service: AuthService = Depends()):
 
 
 @router.get("/auth/{provider_name}")
-async def oauth_auth(provider_name: str, request: Request, service: AuthService = Depends()):
+async def oauth_auth(
+    provider_name: str, request: Request, service: AuthService = Depends()
+):
     auth_url = await service.get_oauth_url(provider_name, request)
     return RedirectResponse(url=auth_url)
 
 
 @router.get("/callback", response_model=UserResponse)
 async def oauth_callback(
-    response: Response, 
+    response: Response,
     request: Request,
-    code: str, 
+    code: str,
     state: str,
-    service: AuthService = Depends()
+    service: AuthService = Depends(),
 ):
     user = await service.handle_oauth_callback(code, state, request)
     service.set_auth_tokens(response, user)
@@ -38,11 +40,13 @@ async def oauth_callback(
 
 
 @router.post("/refresh", response_model=UserResponse)
-async def refresh_token(request: Request, response: Response, service: AuthService = Depends()):
+async def refresh_token(
+    request: Request, response: Response, service: AuthService = Depends()
+):
     refresh_token = request.cookies.get("refresh_token")
     if not refresh_token:
         raise HTTPException(status_code=401, detail="Refresh token not found")
-    
+
     user = await service.validate_refresh_token(refresh_token)
     service.set_access_token(response, user)
     return UserResponse.from_orm(user)

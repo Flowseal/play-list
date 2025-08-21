@@ -17,11 +17,11 @@ class AuthProvider(Document):
     email_field: Optional[str] = None
     avatar_field: Optional[str] = None
     is_active: bool = True
-    
+
     class Settings:
         name = "providers"
 
-    
+
 class ProviderResponse(BaseModel):
     name: str
     image_url: str

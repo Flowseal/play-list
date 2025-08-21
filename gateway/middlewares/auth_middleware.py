@@ -14,12 +14,12 @@ class AuthMiddleware:
 
         if not access_token:
             raise AuthenticationError("User not authenticated")
-        
+
         payload = JWT.decode_token(access_token)
-        
+
         if payload.get("type") != "access":
             raise AuthenticationError("Invalid token type")
-        
+
         if self.role is not None and payload.get("role") != self.role.value:
             raise AuthorizationError()
 
