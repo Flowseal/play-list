@@ -31,10 +31,15 @@ def get_application() -> FastAPI:
     application.add_exception_handler(ValidationError, validation_error_handler)
 
     origins = [
-        os.getenv("HOST", "https://example.com"),
         "http://localhost:5173",
         "http://localhost:8080",
     ]
+
+    if os.getenv("DOMAIN"):
+        origins.extend([
+            f"https://{os.getenv('DOMAIN')}",
+            f"https://*.{os.getenv('DOMAIN')}"
+        ])
     
     application.add_middleware(
         CORSMiddleware,
