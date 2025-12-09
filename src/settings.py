@@ -8,7 +8,8 @@ load_dotenv()
 
 class Settings(BaseSettings):
     # Database
-    mongo_connection_string: str
+    mongo_root_username: str
+    mongo_root_password: str
 
     # JWT
     jwt_secret_key: str
