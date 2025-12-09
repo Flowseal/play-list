@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from handlers import http_error_handler, validation_error_handler
 from database.mongodb import connect_to_mongo, close_mongo_connection
 from modules.auth import auth_controller
-from gateway.settings import settings
+from settings import settings
 
 
 @asynccontextmanager

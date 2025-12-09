@@ -6,7 +6,7 @@ from typing import Dict, Any
 
 from models.auth import User, AuthProvider
 from repositories.auth_repository import AuthRepository
-from gateway.handlers import JWT
+from handlers import JWT
 from exceptions.auth_exceptions import (
     ProviderNotFoundError,
     InvalidStateError,

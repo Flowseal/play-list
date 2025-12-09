@@ -2,7 +2,7 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from beanie import init_beanie
 
 from models.auth import AuthProvider, User
-from gateway.settings import settings
+from settings import settings
 
 client: AsyncIOMotorClient = None
 

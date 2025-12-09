@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import Response
 from typing import Dict, Any
 
-from gateway.settings import settings
+from settings import settings
 from models.auth import User
 from exceptions.auth_exceptions import TokenError, ExpiredTokenError
 

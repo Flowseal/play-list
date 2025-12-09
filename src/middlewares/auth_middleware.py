@@ -1,7 +1,7 @@
 from fastapi import Request
 
 from models.auth import Role
-from gateway.handlers import JWT
+from handlers import JWT
 from exceptions.auth_exceptions import AuthenticationError, AuthorizationError
 
 
