@@ -46,7 +46,7 @@ class JWT:
             value=token,
             max_age=max_age,
             httponly=True,
-            secure=True,
+            secure=settings.cookie_secure,
             samesite="lax",
             domain=domain,
             path=path,
