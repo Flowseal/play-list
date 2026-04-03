@@ -65,9 +65,7 @@ class AuthService:
             raise HTTPException(status_code=503, detail="Request to provider failed on server side")
 
     async def _get_provider_by_name(self, provider_name: str) -> AuthProvider:
-        provider = await AuthProvider.find_one(
-            AuthProvider.name == provider_name, AuthProvider.is_active
-        )
+        provider = await self.auth_repository.get_active_provider_by_name(provider_name)
         if not provider:
             raise ProviderNotFoundError(provider_name)
         return provider
