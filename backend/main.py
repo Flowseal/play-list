@@ -30,7 +30,7 @@ def get_application() -> FastAPI:
     origins = settings.cors_origins.copy()
 
     if settings.domain:
-        origins.extend([f"https://{settings.domain}", f"https://*.{settings.domain}"])
+        origins.extend([f"https://{settings.domain}"])
 
     application.add_middleware(
         CORSMiddleware,
