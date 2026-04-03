@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     # Database
     mongo_root_username: str
     mongo_root_password: str
+    mongo_host: str
+    mongo_port: int
 
     # JWT
     jwt_secret_key: str
