@@ -61,12 +61,8 @@ class AuthService:
             access_token = await self._exchange_code_for_token(provider, code, request)
             user_data = await self._get_user_info(provider, access_token)
             return await self._create_or_get_user(provider, user_data)
-        except httpx.RequestError as e:
-            raise HTTPException(status_code=500, detail=f"Request failed: {str(e)}")
-        except Exception as e:
-            raise HTTPException(
-                status_code=500, detail=f"Authentication failed: {str(e)}"
-            )
+        except httpx.RequestError:
+            raise HTTPException(status_code=503, detail="Request to provider failed on server side")
 
     async def _get_provider_by_name(self, provider_name: str) -> AuthProvider:
         provider = await AuthProvider.find_one(
@@ -94,7 +90,9 @@ class AuthService:
                 headers={"Content-Type": "application/x-www-form-urlencoded"},
             )
 
-            if token_response.status_code != 200:
+            try:
+                token_response.raise_for_status()
+            except httpx.HTTPStatusError:
                 raise HTTPException(
                     status_code=400, detail="Failed to exchange code for token"
                 )
