@@ -1,4 +1,7 @@
 from models.auth import AuthProvider, User
+from datetime import datetime, timezone
+from pymongo import ReturnDocument
+from models.auth.user import Role
 
 
 class AuthRepository:
@@ -33,23 +36,32 @@ class AuthRepository:
         provider_id: str,
         provider_user_id: str,
     ) -> User:
-        existing_user = await self.get_user_by_provider_data(
-            provider_id, provider_user_id
+        set_fields = {
+            "username": username,
+            "email": email,
+        }
+
+        if avatar_url is not None:
+            set_fields["avatar_url"] = avatar_url
+
+        collection = User.get_pymongo_collection()
+        updated_doc = await collection.find_one_and_update(
+            {
+                "provider_id": provider_id,
+                "provider_user_id": provider_user_id,
+            },
+            {
+                "$set": set_fields,
+                "$setOnInsert": {
+                    "provider_id": provider_id,
+                    "provider_user_id": provider_user_id,
+                    "role": Role.user.value,
+                    "suspended": False,
+                    "created_at": datetime.now(timezone.utc),
+                },
+            },
+            upsert=True,
+            return_document=ReturnDocument.AFTER,
         )
 
-        if existing_user:
-            existing_user.avatar_url = avatar_url or existing_user.avatar_url
-            existing_user.username = username
-            existing_user.email = email
-            await existing_user.save()
-            return existing_user
-
-        new_user = User(
-            username=username,
-            email=email,
-            avatar_url=avatar_url,
-            provider_id=provider_id,
-            provider_user_id=provider_user_id,
-        )
-
-        return await self.create_user(new_user)
+        return await User.get(updated_doc["_id"])

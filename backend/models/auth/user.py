@@ -3,6 +3,7 @@ from beanie import Document
 from pydantic import BaseModel, Field
 from typing import Optional
 from datetime import datetime, timezone
+from pymongo import ASCENDING, IndexModel
 
 
 class Role(Enum):
@@ -23,6 +24,13 @@ class User(Document):
 
     class Settings:
         name = "users"
+        indexes = [
+            IndexModel(
+                [("provider_id", ASCENDING), ("provider_user_id", ASCENDING)],
+                unique=True,
+                name="uq_provider_id_provider_user_id",
+            )
+        ]
 
 
 class UserResponse(BaseModel):
