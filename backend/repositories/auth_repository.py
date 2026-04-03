@@ -3,7 +3,7 @@ from models.auth import AuthProvider, User
 
 class AuthRepository:
     async def get_available_providers(self) -> list[AuthProvider]:
-        return await AuthProvider.find(AuthProvider.is_active == True).to_list()
+        return await AuthProvider.find(AuthProvider.is_active).to_list()
 
     async def create_user(self, user: User) -> User:
         await user.insert()

@@ -70,7 +70,7 @@ class AuthService:
 
     async def _get_provider_by_name(self, provider_name: str) -> AuthProvider:
         provider = await AuthProvider.find_one(
-            AuthProvider.name == provider_name, AuthProvider.is_active == True
+            AuthProvider.name == provider_name, AuthProvider.is_active
         )
         if not provider:
             raise ProviderNotFoundError(provider_name)
