@@ -1,0 +1,211 @@
+from enum import Enum
+from datetime import datetime, timezone
+from typing import Optional
+
+from beanie import Document
+from pydantic import BaseModel, Field, field_validator
+from pymongo import ASCENDING, IndexModel
+
+
+class ListItemVoteType(str, Enum):
+    like = "like"
+    dislike = "dislike"
+
+
+class UserList(Document):
+    name: str
+    owner_id: str
+    is_public: bool = False
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    class Settings:
+        name = "lists"
+        indexes = [
+            IndexModel([("owner_id", ASCENDING)]),
+        ]
+
+
+class ListMember(Document):
+    list_id: str
+    user_id: str
+    can_add: bool = True
+    can_remove: bool = False
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    class Settings:
+        name = "list_members"
+        indexes = [
+            IndexModel([("list_id", ASCENDING)]),
+            IndexModel([("user_id", ASCENDING)]),
+            IndexModel(
+                [("list_id", ASCENDING), ("user_id", ASCENDING)],
+                unique=True,
+                name="uq_list_member",
+            ),
+        ]
+
+
+class ListItem(Document):
+    list_id: str
+    url: str
+    added_by_user_id: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    class Settings:
+        name = "list_items"
+        indexes = [
+            IndexModel([("list_id", ASCENDING)]),
+        ]
+
+
+class ListInviteLink(Document):
+    list_id: str
+    token: str
+    created_by_user_id: str
+    can_add: bool = True
+    can_remove: bool = False
+    is_active: bool = True
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    revoked_at: Optional[datetime] = None
+
+    class Settings:
+        name = "list_invite_links"
+        indexes = [
+            IndexModel([("list_id", ASCENDING)]),
+            IndexModel(
+                [("token", ASCENDING)],
+                unique=True,
+                name="uq_list_invite_token",
+            ),
+        ]
+
+
+class ItemVote(Document):
+    item_id: str
+    user_id: str
+    vote_type: ListItemVoteType
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    class Settings:
+        name = "item_votes"
+        indexes = [
+            IndexModel([("item_id", ASCENDING)]),
+            IndexModel(
+                [("item_id", ASCENDING), ("user_id", ASCENDING)],
+                unique=True,
+                name="uq_item_vote",
+            ),
+        ]
+
+
+class ListCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    is_public: bool = False
+
+
+class ListUpdateRequest(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    is_public: Optional[bool] = None
+
+
+class ShareUserRequest(BaseModel):
+    user_id: str
+    can_add: bool = True
+    can_remove: bool = False
+
+
+class InviteCreateRequest(BaseModel):
+    can_add: bool = True
+    can_remove: bool = False
+
+
+class ListItemCreateRequest(BaseModel):
+    url: str
+
+
+class VoteRequest(BaseModel):
+    vote_type: ListItemVoteType
+
+
+class ListSummaryResponse(BaseModel):
+    id: str
+    name: str
+    owner_id: str
+    is_public: bool
+    created_at: datetime
+    updated_at: datetime
+    can_add: bool = False
+    can_remove: bool = False
+
+    @field_validator("id", mode="before")
+    @classmethod
+    def cast_id_to_str(cls, value):
+        return str(value)
+
+
+class ListCollectionResponse(BaseModel):
+    lists: list[ListSummaryResponse]
+
+
+class ListMemberResponse(BaseModel):
+    id: str
+    list_id: str
+    user_id: str
+    can_add: bool
+    can_remove: bool
+    created_at: datetime
+
+    @field_validator("id", mode="before")
+    @classmethod
+    def cast_id_to_str(cls, value):
+        return str(value)
+
+
+class ListMembersResponse(BaseModel):
+    members: list[ListMemberResponse]
+
+
+class ListItemResponse(BaseModel):
+    id: str
+    list_id: str
+    url: str
+    added_by_user_id: str
+    created_at: datetime
+    likes: int = 0
+    dislikes: int = 0
+    current_vote: Optional[ListItemVoteType] = None
+
+    @field_validator("id", mode="before")
+    @classmethod
+    def cast_id_to_str(cls, value):
+        return str(value)
+
+
+class ListItemsResponse(BaseModel):
+    items: list[ListItemResponse]
+
+
+class InviteLinkResponse(BaseModel):
+    id: str
+    list_id: str
+    token: str
+    can_add: bool
+    can_remove: bool
+    is_active: bool
+    created_at: datetime
+
+    @field_validator("id", mode="before")
+    @classmethod
+    def cast_id_to_str(cls, value):
+        return str(value)
+
+
+class InviteLinksResponse(BaseModel):
+    invites: list[InviteLinkResponse]
+
+
+class JoinInviteResponse(BaseModel):
+    list: ListSummaryResponse
+    membership: Optional[ListMemberResponse] = None

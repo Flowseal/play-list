@@ -1,0 +1,224 @@
+from fastapi import APIRouter, Depends, Response, status
+
+from middlewares import AuthMiddleware
+from models.lists import (
+    InviteCreateRequest,
+    InviteLinkResponse,
+    InviteLinksResponse,
+    JoinInviteResponse,
+    ListCollectionResponse,
+    ListCreateRequest,
+    ListItemCreateRequest,
+    ListItemResponse,
+    ListItemsResponse,
+    ListMemberResponse,
+    ListMembersResponse,
+    ListSummaryResponse,
+    ListUpdateRequest,
+    ShareUserRequest,
+    VoteRequest,
+)
+from .list_service import ListService
+
+router = APIRouter()
+
+
+@router.get("/lists/my", response_model=ListCollectionResponse)
+async def get_my_lists(
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    return await service.get_my_lists(current_user_id=current_user_id)
+
+
+@router.post("/lists/invites/{token}/join", response_model=JoinInviteResponse)
+async def join_list_by_invite(
+    token: str,
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    return await service.join_by_invite(token=token, current_user_id=current_user_id)
+
+
+@router.post("/lists/items/{item_id}/vote", response_model=ListItemResponse)
+async def vote_for_item(
+    item_id: str,
+    payload: VoteRequest,
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    return await service.set_vote(
+        item_id=item_id,
+        current_user_id=current_user_id,
+        payload=payload,
+    )
+
+
+@router.delete("/lists/items/{item_id}/vote", response_model=ListItemResponse)
+async def remove_vote_for_item(
+    item_id: str,
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    return await service.remove_vote(item_id=item_id, current_user_id=current_user_id)
+
+
+@router.post("/lists", response_model=ListSummaryResponse)
+async def create_list(
+    payload: ListCreateRequest,
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    return await service.create_list(current_user_id=current_user_id, payload=payload)
+
+
+@router.get("/lists/{list_id}", response_model=ListSummaryResponse)
+async def get_list(
+    list_id: str,
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    return await service.get_list(list_id=list_id, current_user_id=current_user_id)
+
+
+@router.patch("/lists/{list_id}", response_model=ListSummaryResponse)
+async def update_list(
+    list_id: str,
+    payload: ListUpdateRequest,
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    return await service.update_list(
+        list_id=list_id,
+        current_user_id=current_user_id,
+        payload=payload,
+    )
+
+
+@router.post("/lists/{list_id}/items", response_model=ListItemResponse)
+async def add_list_item(
+    list_id: str,
+    payload: ListItemCreateRequest,
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    return await service.add_item(
+        list_id=list_id,
+        current_user_id=current_user_id,
+        payload=payload,
+    )
+
+
+@router.get("/lists/{list_id}/items", response_model=ListItemsResponse)
+async def get_list_items(
+    list_id: str,
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    return await service.get_list_items(
+        list_id=list_id,
+        current_user_id=current_user_id,
+    )
+
+
+@router.delete("/lists/{list_id}/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_list_item(
+    list_id: str,
+    item_id: str,
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    await service.delete_item(
+        list_id=list_id,
+        item_id=item_id,
+        current_user_id=current_user_id,
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/lists/{list_id}/shares/users", response_model=ListMemberResponse)
+async def share_list_with_user(
+    list_id: str,
+    payload: ShareUserRequest,
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    return await service.share_with_user(
+        list_id=list_id,
+        current_user_id=current_user_id,
+        payload=payload,
+    )
+
+
+@router.get("/lists/{list_id}/shares/users", response_model=ListMembersResponse)
+async def get_shared_users(
+    list_id: str,
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    return await service.list_shared_users(
+        list_id=list_id,
+        current_user_id=current_user_id,
+    )
+
+
+@router.delete(
+    "/lists/{list_id}/shares/users/{user_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def remove_shared_user(
+    list_id: str,
+    user_id: str,
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    await service.remove_shared_user(
+        list_id=list_id,
+        target_user_id=user_id,
+        current_user_id=current_user_id,
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/lists/{list_id}/invites", response_model=InviteLinkResponse)
+async def create_invite(
+    list_id: str,
+    payload: InviteCreateRequest,
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    return await service.create_invite(
+        list_id=list_id,
+        current_user_id=current_user_id,
+        payload=payload,
+    )
+
+
+@router.get("/lists/{list_id}/invites", response_model=InviteLinksResponse)
+async def get_invites(
+    list_id: str,
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    return await service.list_invites(
+        list_id=list_id,
+        current_user_id=current_user_id,
+    )
+
+
+@router.delete(
+    "/lists/{list_id}/invites/{invite_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_invite(
+    list_id: str,
+    invite_id: str,
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    await service.deactivate_invite(
+        list_id=list_id,
+        invite_id=invite_id,
+        current_user_id=current_user_id,
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -21,6 +21,14 @@ class AuthRepository:
     async def get_user_by_id(self, user_id: str) -> User | None:
         return await User.get(user_id)
 
+    async def get_users_by_ids(self, user_ids: list[str]) -> list[User]:
+        users: list[User] = []
+        for user_id in set(user_ids):
+            user = await self.get_user_by_id(user_id)
+            if user:
+                users.append(user)
+        return users
+
     async def get_user_by_provider_data(
         self, provider_id: str, provider_user_id: str
     ) -> User | None:

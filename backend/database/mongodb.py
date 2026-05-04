@@ -2,6 +2,8 @@ from pymongo import AsyncMongoClient
 from beanie import init_beanie
 
 from models.auth import AuthProvider, User
+from models.lists import ItemVote, ListInviteLink, ListItem, ListMember, UserList
+from models.social import Follow
 from settings import settings
 
 client: AsyncMongoClient | None = None
@@ -13,7 +15,19 @@ async def connect_to_mongo():
         f"mongodb://{settings.mongo_root_username}:{settings.mongo_root_password}@{settings.mongo_host}:{settings.mongo_port}"
     )
 
-    await init_beanie(database=client.auth, document_models=[AuthProvider, User])
+    await init_beanie(
+        database=client.auth,
+        document_models=[
+            AuthProvider,
+            User,
+            UserList,
+            ListMember,
+            ListItem,
+            ListInviteLink,
+            ItemVote,
+            Follow,
+        ],
+    )
 
 
 async def close_mongo_connection():
