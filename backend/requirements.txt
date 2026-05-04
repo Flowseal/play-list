@@ -1,0 +1,9 @@
+beanie
+colorama
+fastapi
+httpx
+PyJWT
+pydantic-settings
+pymongo
+python-dotenv
+uvicorn
