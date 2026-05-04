@@ -1,6 +1,7 @@
 from beanie import Document
 from pydantic import BaseModel
 from typing import List, Optional
+from pymongo import ASCENDING, IndexModel
 
 
 class AuthProvider(Document):
@@ -20,6 +21,13 @@ class AuthProvider(Document):
 
     class Settings:
         name = "providers"
+        indexes = [
+            IndexModel(
+                [("name", ASCENDING)],
+                unique=True,
+                name="uq_provider_name",
+            )
+        ]
 
 
 class ProviderResponse(BaseModel):

@@ -1,6 +1,6 @@
 from enum import Enum
 from beanie import Document
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional
 from datetime import datetime, timezone
 from pymongo import ASCENDING, IndexModel
@@ -44,3 +44,8 @@ class UserResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+    @field_validator("id", mode="before")
+    @classmethod
+    def cast_id_to_str(cls, value):
+        return str(value)

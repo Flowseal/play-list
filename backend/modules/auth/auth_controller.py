@@ -7,7 +7,7 @@ from models.auth import ProvidersListResponse, UserResponse
 router = APIRouter()
 
 
-@router.get("/providers", response_model=ProvidersListResponse)
+@router.get("/auth/providers", response_model=ProvidersListResponse)
 async def get_available_providers(service: AuthService = Depends()):
     providers = await service.get_available_providers()
     return ProvidersListResponse(
@@ -18,15 +18,7 @@ async def get_available_providers(service: AuthService = Depends()):
     )
 
 
-@router.get("/auth/{provider_name}")
-async def oauth_auth(
-    provider_name: str, request: Request, service: AuthService = Depends()
-):
-    auth_url = await service.get_oauth_url(provider_name, request)
-    return RedirectResponse(url=auth_url)
-
-
-@router.get("/callback", response_model=UserResponse)
+@router.get("/auth/callback", response_model=UserResponse)
 async def oauth_callback(
     response: Response,
     request: Request,
@@ -36,10 +28,18 @@ async def oauth_callback(
 ):
     user = await service.handle_oauth_callback(code, state, request)
     service.set_auth_tokens(response, user)
-    return UserResponse.from_orm(user)
+    return UserResponse.model_validate(user)
 
 
-@router.post("/refresh", response_model=UserResponse)
+@router.get("/auth/{provider_name}")
+async def oauth_auth(
+    provider_name: str, request: Request, service: AuthService = Depends()
+):
+    auth_url = await service.get_oauth_url(provider_name, request)
+    return RedirectResponse(url=auth_url)
+
+
+@router.post("/auth/refresh", response_model=UserResponse)
 async def refresh_token(
     request: Request, response: Response, service: AuthService = Depends()
 ):
@@ -49,4 +49,4 @@ async def refresh_token(
 
     user = await service.validate_refresh_token(refresh_token)
     service.set_access_token(response, user)
-    return UserResponse.from_orm(user)
+    return UserResponse.model_validate(user)

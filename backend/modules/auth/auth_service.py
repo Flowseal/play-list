@@ -21,7 +21,8 @@ class AuthService:
         self.auth_repository = auth_repository
 
     def _get_redirect_uri(self, request: Request) -> str:
-        return f"https://{request.url.netloc}/callback"
+        protocol = "http" if "localhost" in request.url.netloc else "https"
+        return f"{protocol}://{request.url.netloc}/auth/callback"
 
     async def get_available_providers(self) -> list[AuthProvider]:
         return await self.auth_repository.get_available_providers()
