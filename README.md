@@ -9,3 +9,27 @@ docker-compose --env-file backend/.env -f docker-compose.yml -f docker-compose.d
 ```
 docker compose --env-file backend/.env up --build -d
 ```
+
+#### Nginx
+```nginx
+server {
+    server_name example.com;
+    listen 80;
+
+    location /api/ {
+        proxy_pass http://192.168.0.166:8000/;
+        proxy_connect_timeout 300;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header X-Forwarded-for $remote_addr;
+    }
+
+    location / {
+        proxy_pass http://192.168.0.166:8080;
+        proxy_connect_timeout 300;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header X-Forwarded-for $remote_addr;
+    }
+}
+```
