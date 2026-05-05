@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, Response, status
 
-from middlewares import AuthMiddleware
+from middlewares import AuthMiddleware, OptionalAuthMiddleware
 from models.lists import ListCollectionResponse
 from models.social import FollowResponse, FollowingListResponse, UserProfileResponse
 from .social_service import SocialService
@@ -8,10 +8,18 @@ from .social_service import SocialService
 router = APIRouter()
 
 
+@router.get("/profiles/search", response_model=FollowingListResponse)
+async def search_users(
+    q: str,
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: SocialService = Depends(),
+):
+    return await service.search_profiles(current_user_id=current_user_id, query=q)
+
+
 @router.get("/profiles/{user_id}", response_model=UserProfileResponse)
 async def get_user_profile(
     user_id: str,
-    _: str = Depends(AuthMiddleware()),
     service: SocialService = Depends(),
 ):
     return await service.get_profile(user_id=user_id)
@@ -20,7 +28,7 @@ async def get_user_profile(
 @router.get("/profiles/{user_id}/lists", response_model=ListCollectionResponse)
 async def get_user_lists(
     user_id: str,
-    current_user_id: str = Depends(AuthMiddleware()),
+    current_user_id: str | None = Depends(OptionalAuthMiddleware()),
     service: SocialService = Depends(),
 ):
     return await service.get_profile_lists(

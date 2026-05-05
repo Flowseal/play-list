@@ -8,16 +8,18 @@ from handlers import http_error_handler, validation_error_handler
 from database.mongodb import connect_to_mongo, close_mongo_connection
 from modules.auth import auth_controller
 from modules.lists import list_controller
+from modules.lists.list_item_metadata_reparse_queue import get_list_item_metadata_reparse_queue
 from modules.social import social_controller
 from settings import settings
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup
     await connect_to_mongo()
+    reparse_queue = get_list_item_metadata_reparse_queue()
+    await reparse_queue.start()
     yield
-    # Shutdown
+    await reparse_queue.stop()
     await close_mongo_connection()
 
 

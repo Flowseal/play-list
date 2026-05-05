@@ -1,3 +1,5 @@
+import asyncio
+from typing import Optional
 from uuid import uuid4
 
 from fastapi import Depends, HTTPException
@@ -13,6 +15,7 @@ from models.lists import (
     ListItemCreateRequest,
     ListItemResponse,
     ListItemsResponse,
+    ItemVotesResponse,
     ListItemVoteType,
     ListMember,
     ListMemberResponse,
@@ -21,10 +24,12 @@ from models.lists import (
     ListUpdateRequest,
     ShareUserRequest,
     UserList,
+    VoteUserResponse,
     VoteRequest,
 )
 from repositories.auth_repository import AuthRepository
 from repositories.list_repository import ListRepository
+from .list_item_metadata_service import ListItemMetadataService
 
 
 class ListService:
@@ -37,9 +42,11 @@ class ListService:
         self,
         list_repository: ListRepository = Depends(),
         auth_repository: AuthRepository = Depends(),
+        metadata_service: ListItemMetadataService = Depends(),
     ):
         self.list_repository = list_repository
         self.auth_repository = auth_repository
+        self.metadata_service = metadata_service
 
     async def create_list(
         self,
@@ -51,7 +58,7 @@ class ListService:
             name=payload.name,
             is_public=payload.is_public,
         )
-        return self._to_list_summary(user_list, can_add=True, can_remove=True)
+        return await self._to_list_summary(user_list, can_add=True, can_remove=True)
 
     async def get_my_lists(self, current_user_id: str) -> ListCollectionResponse:
         owned_lists = await self.list_repository.get_owned_lists(current_user_id)
@@ -67,13 +74,15 @@ class ListService:
 
         results: list[ListSummaryResponse] = []
         for user_list in owned_lists:
-            results.append(self._to_list_summary(user_list, can_add=True, can_remove=True))
+            results.append(
+                await self._to_list_summary(user_list, can_add=True, can_remove=True)
+            )
 
         for user_list in shared_lists:
             membership = membership_map.get(str(user_list.id))
             if membership:
                 results.append(
-                    self._to_list_summary(
+                    await self._to_list_summary(
                         user_list,
                         can_add=membership.can_add,
                         can_remove=membership.can_remove,
@@ -82,7 +91,11 @@ class ListService:
 
         return ListCollectionResponse(lists=results)
 
-    async def get_list(self, list_id: str, current_user_id: str) -> ListSummaryResponse:
+    async def get_list(
+        self,
+        list_id: str,
+        current_user_id: Optional[str],
+    ) -> ListSummaryResponse:
         user_list = await self._get_list_or_404(list_id)
         can_read, can_add, can_remove = await self._get_list_permissions(
             user_list=user_list,
@@ -90,7 +103,11 @@ class ListService:
         )
         if not can_read:
             raise HTTPException(status_code=403, detail="List is not accessible")
-        return self._to_list_summary(user_list, can_add=can_add, can_remove=can_remove)
+        return await self._to_list_summary(
+            user_list,
+            can_add=can_add,
+            can_remove=can_remove,
+        )
 
     async def update_list(
         self,
@@ -109,7 +126,12 @@ class ListService:
             name=payload.name,
             is_public=payload.is_public,
         )
-        return self._to_list_summary(updated, can_add=True, can_remove=True)
+        return await self._to_list_summary(updated, can_add=True, can_remove=True)
+
+    async def delete_list(self, list_id: str, current_user_id: str) -> None:
+        user_list = await self._get_list_or_404(list_id)
+        self._ensure_owner(user_list, current_user_id)
+        await self.list_repository.delete_list(user_list)
 
     async def add_item(
         self,
@@ -125,11 +147,21 @@ class ListService:
         if not can_read or not can_add:
             raise HTTPException(status_code=403, detail="No rights to add items")
 
-        self._validate_source_url(payload.url)
+        source = await self.metadata_service.ensure_metadata_for_url(
+            payload.url,
+            force_reparse=True,
+        )
+
+        if await self._has_source_duplicate_in_list(str(user_list.id), source.source_key):
+            await self.metadata_service.request_reparse(source.source_key)
+            raise HTTPException(
+                status_code=409,
+                detail="Этот элемент уже есть в списке.",
+            )
 
         item = await self.list_repository.create_item(
             list_id=str(user_list.id),
-            url=payload.url,
+            url=source.normalized_url,
             added_by_user_id=current_user_id,
         )
         return await self._build_item_response(item=item, current_user_id=current_user_id)
@@ -137,7 +169,7 @@ class ListService:
     async def get_list_items(
         self,
         list_id: str,
-        current_user_id: str,
+        current_user_id: Optional[str],
     ) -> ListItemsResponse:
         user_list = await self._get_list_or_404(list_id)
         can_read, _, _ = await self._get_list_permissions(
@@ -162,6 +194,14 @@ class ListService:
                 current_votes[item_id] = vote.vote_type
 
         result_items: list[ListItemResponse] = []
+        metadata_results = await asyncio.gather(
+            *[self.metadata_service.get_item_metadata(item) for item in items]
+        )
+        metadata_by_item_id = {
+            str(item.id): metadata
+            for item, metadata in zip(items, metadata_results)
+        }
+
         for item in items:
             item_id = str(item.id)
             counters = vote_counters.get(item_id, {"like": 0, "dislike": 0})
@@ -175,6 +215,7 @@ class ListService:
                     likes=counters["like"],
                     dislikes=counters["dislike"],
                     current_vote=current_votes.get(item_id),
+                    metadata=metadata_by_item_id.get(item_id),
                 )
             )
 
@@ -187,16 +228,24 @@ class ListService:
         current_user_id: str,
     ) -> None:
         user_list = await self._get_list_or_404(list_id)
-        can_read, _, can_remove = await self._get_list_permissions(
+        can_read, _, _ = await self._get_list_permissions(
             user_list=user_list,
             user_id=current_user_id,
         )
-        if not can_read or not can_remove:
-            raise HTTPException(status_code=403, detail="No rights to delete items")
+        if not can_read:
+            raise HTTPException(status_code=403, detail="List is not accessible")
 
         item = await self.list_repository.get_item_by_id(item_id)
         if not item or item.list_id != str(user_list.id):
             raise HTTPException(status_code=404, detail="List item not found")
+
+        is_owner = user_list.owner_id == current_user_id
+        is_item_author = item.added_by_user_id == current_user_id
+        if not is_owner and not is_item_author:
+            raise HTTPException(
+                status_code=403,
+                detail="You can delete only items added by you",
+            )
 
         await self.list_repository.delete_item(item)
 
@@ -315,7 +364,7 @@ class ListService:
 
         if user_list.owner_id == current_user_id:
             return JoinInviteResponse(
-                list=self._to_list_summary(user_list, can_add=True, can_remove=True),
+                list=await self._to_list_summary(user_list, can_add=True, can_remove=True),
                 membership=None,
             )
 
@@ -326,7 +375,7 @@ class ListService:
             can_remove=invite.can_remove,
         )
         return JoinInviteResponse(
-            list=self._to_list_summary(
+            list=await self._to_list_summary(
                 user_list,
                 can_add=member.can_add,
                 can_remove=member.can_remove,
@@ -374,10 +423,50 @@ class ListService:
         )
         return await self._build_item_response(item=item, current_user_id=current_user_id)
 
+    async def get_item_votes(
+        self,
+        item_id: str,
+        current_user_id: Optional[str],
+    ) -> ItemVotesResponse:
+        item = await self._get_item_or_404(item_id)
+        user_list = await self._get_list_or_404(item.list_id)
+
+        can_read, _, _ = await self._get_list_permissions(
+            user_list=user_list,
+            user_id=current_user_id,
+        )
+        if not can_read:
+            raise HTTPException(status_code=403, detail="List is not accessible")
+
+        votes = await self.list_repository.get_votes_for_items([str(item.id)])
+        voter_ids = [vote.user_id for vote in votes]
+        users = await self.auth_repository.get_users_by_ids(voter_ids)
+        users_map = {str(user.id): user for user in users}
+
+        likes: list[VoteUserResponse] = []
+        dislikes: list[VoteUserResponse] = []
+
+        for vote in votes:
+            user = users_map.get(vote.user_id)
+            if not user:
+                continue
+
+            voter = VoteUserResponse(
+                id=str(user.id),
+                username=user.username,
+                avatar_url=user.avatar_url,
+            )
+            if vote.vote_type == ListItemVoteType.like:
+                likes.append(voter)
+            else:
+                dislikes.append(voter)
+
+        return ItemVotesResponse(likes=likes, dislikes=dislikes)
+
     async def _build_item_response(
         self,
         item: ListItem,
-        current_user_id: str,
+        current_user_id: Optional[str],
     ) -> ListItemResponse:
         votes = await self.list_repository.get_votes_for_items([str(item.id)])
 
@@ -403,6 +492,7 @@ class ListService:
             likes=likes,
             dislikes=dislikes,
             current_vote=current_vote,
+            metadata=await self.metadata_service.get_item_metadata(item),
         )
 
     async def _get_item_or_404(self, item_id: str) -> ListItem:
@@ -420,8 +510,13 @@ class ListService:
     async def _get_list_permissions(
         self,
         user_list: UserList,
-        user_id: str,
+        user_id: Optional[str],
     ) -> tuple[bool, bool, bool]:
+        if user_id is None:
+            if user_list.is_public:
+                return True, False, False
+            return False, False, False
+
         if user_list.owner_id == user_id:
             return True, True, True
 
@@ -448,12 +543,23 @@ class ListService:
                 detail="Source is not allowed",
             )
 
-    def _to_list_summary(
+    async def _has_source_duplicate_in_list(self, list_id: str, source_key: str) -> bool:
+        existing_items = await self.list_repository.list_items(list_id)
+        for existing_item in existing_items:
+            existing_source_key = self.metadata_service.try_get_source_key(existing_item.url)
+            if existing_source_key == source_key:
+                return True
+        return False
+
+    async def _to_list_summary(
         self,
         user_list: UserList,
         can_add: bool,
         can_remove: bool,
     ) -> ListSummaryResponse:
+        items = await self.list_repository.list_items(str(user_list.id))
+        preview_item_url = self._select_preview_item_url(items)
+
         return ListSummaryResponse(
             id=str(user_list.id),
             name=user_list.name,
@@ -461,9 +567,37 @@ class ListService:
             is_public=user_list.is_public,
             created_at=user_list.created_at,
             updated_at=user_list.updated_at,
+            items_count=len(items),
+            preview_item_url=preview_item_url,
             can_add=can_add,
             can_remove=can_remove,
         )
+
+    def _select_preview_item_url(self, items: list[ListItem]) -> str | None:
+        if not items:
+            return None
+
+        type_counts = {"steam": 0, "modpack": 0, "other": 0}
+        for item in items:
+            type_counts[self._resolve_item_type(item.url)] += 1
+
+        preferred_type = max(
+            type_counts,
+            key=lambda item_type: (type_counts[item_type], item_type != "other"),
+        )
+
+        for item in items:
+            if self._resolve_item_type(item.url) == preferred_type:
+                return item.url
+
+        return items[0].url
+
+    def _resolve_item_type(self, url: str) -> str:
+        if url.startswith(self.ALLOWED_URL_PREFIXES[0]):
+            return "steam"
+        if url.startswith(self.ALLOWED_URL_PREFIXES[1]):
+            return "modpack"
+        return "other"
 
     def _to_member_response(self, member: ListMember) -> ListMemberResponse:
         return ListMemberResponse(

@@ -46,6 +46,24 @@ class ListRepository:
         await user_list.save()
         return user_list
 
+    async def delete_list(self, user_list: UserList) -> None:
+        list_id = str(user_list.id)
+        items = await self.list_items(list_id)
+        item_ids = [str(item.id) for item in items]
+
+        if item_ids:
+            item_vote_collection = ItemVote.get_pymongo_collection()
+            await item_vote_collection.delete_many({"item_id": {"$in": item_ids}})
+
+        list_item_collection = ListItem.get_pymongo_collection()
+        list_member_collection = ListMember.get_pymongo_collection()
+        list_invite_collection = ListInviteLink.get_pymongo_collection()
+
+        await list_item_collection.delete_many({"list_id": list_id})
+        await list_member_collection.delete_many({"list_id": list_id})
+        await list_invite_collection.delete_many({"list_id": list_id})
+        await user_list.delete()
+
     async def get_member(self, list_id: str, user_id: str) -> ListMember | None:
         return await ListMember.find_one(
             ListMember.list_id == list_id,
@@ -91,6 +109,7 @@ class ListRepository:
     async def create_item(self, list_id: str, url: str, added_by_user_id: str) -> ListItem:
         item = ListItem(list_id=list_id, url=url, added_by_user_id=added_by_user_id)
         await item.insert()
+        await self.touch_list(list_id)
         return item
 
     async def get_item_by_id(self, item_id: str) -> ListItem | None:
@@ -100,7 +119,15 @@ class ListRepository:
         return await ListItem.find(ListItem.list_id == list_id).to_list()
 
     async def delete_item(self, item: ListItem) -> None:
+        await self.touch_list(item.list_id)
         await item.delete()
+
+    async def touch_list(self, list_id: str) -> None:
+        user_list = await self.get_list_by_id(list_id)
+        if not user_list:
+            return
+        user_list.updated_at = datetime.now(timezone.utc)
+        await user_list.save()
 
     async def create_invite(
         self,

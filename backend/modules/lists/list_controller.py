@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, Response, status
 
-from middlewares import AuthMiddleware
+from middlewares import AuthMiddleware, OptionalAuthMiddleware
 from models.lists import (
     InviteCreateRequest,
     InviteLinkResponse,
@@ -11,6 +11,7 @@ from models.lists import (
     ListItemCreateRequest,
     ListItemResponse,
     ListItemsResponse,
+    ItemVotesResponse,
     ListMemberResponse,
     ListMembersResponse,
     ListSummaryResponse,
@@ -63,6 +64,15 @@ async def remove_vote_for_item(
     return await service.remove_vote(item_id=item_id, current_user_id=current_user_id)
 
 
+@router.get("/lists/items/{item_id}/votes", response_model=ItemVotesResponse)
+async def get_item_votes(
+    item_id: str,
+    current_user_id: str | None = Depends(OptionalAuthMiddleware()),
+    service: ListService = Depends(),
+):
+    return await service.get_item_votes(item_id=item_id, current_user_id=current_user_id)
+
+
 @router.post("/lists", response_model=ListSummaryResponse)
 async def create_list(
     payload: ListCreateRequest,
@@ -75,7 +85,7 @@ async def create_list(
 @router.get("/lists/{list_id}", response_model=ListSummaryResponse)
 async def get_list(
     list_id: str,
-    current_user_id: str = Depends(AuthMiddleware()),
+    current_user_id: str | None = Depends(OptionalAuthMiddleware()),
     service: ListService = Depends(),
 ):
     return await service.get_list(list_id=list_id, current_user_id=current_user_id)
@@ -95,6 +105,16 @@ async def update_list(
     )
 
 
+@router.delete("/lists/{list_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_list(
+    list_id: str,
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    await service.delete_list(list_id=list_id, current_user_id=current_user_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.post("/lists/{list_id}/items", response_model=ListItemResponse)
 async def add_list_item(
     list_id: str,
@@ -112,7 +132,7 @@ async def add_list_item(
 @router.get("/lists/{list_id}/items", response_model=ListItemsResponse)
 async def get_list_items(
     list_id: str,
-    current_user_id: str = Depends(AuthMiddleware()),
+    current_user_id: str | None = Depends(OptionalAuthMiddleware()),
     service: ListService = Depends(),
 ):
     return await service.get_list_items(

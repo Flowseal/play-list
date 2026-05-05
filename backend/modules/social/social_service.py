@@ -1,6 +1,6 @@
 from fastapi import Depends, HTTPException
 
-from models.lists import ListCollectionResponse, ListSummaryResponse, UserList
+from models.lists import ListCollectionResponse, ListItem, ListSummaryResponse, UserList
 from models.social import FollowResponse, FollowingListResponse, UserProfileResponse
 from repositories.auth_repository import AuthRepository
 from repositories.list_repository import ListRepository
@@ -27,6 +27,8 @@ class SocialService:
             id=str(user.id),
             username=user.username,
             avatar_url=user.avatar_url,
+            created_at=user.created_at,
+            role=user.role
         )
 
     async def get_profile_lists(
@@ -49,20 +51,20 @@ class SocialService:
         for user_list in owned_lists:
             if profile_user_id == viewer_user_id:
                 visible_lists.append(
-                    self._to_list_summary(user_list, can_add=True, can_remove=True)
+                    await self._to_list_summary(user_list, can_add=True, can_remove=True)
                 )
                 continue
 
             if user_list.is_public:
                 visible_lists.append(
-                    self._to_list_summary(user_list, can_add=False, can_remove=False)
+                    await self._to_list_summary(user_list, can_add=False, can_remove=False)
                 )
                 continue
 
             membership = viewer_membership_map.get(str(user_list.id))
             if membership:
                 visible_lists.append(
-                    self._to_list_summary(
+                    await self._to_list_summary(
                         user_list,
                         can_add=membership.can_add,
                         can_remove=membership.can_remove,
@@ -130,17 +132,43 @@ class SocialService:
                         id=str(user.id),
                         username=user.username,
                         avatar_url=user.avatar_url,
+                        created_at=user.created_at,
+                        role=user.role
                     )
                 )
 
         return FollowingListResponse(users=ordered_users)
 
-    def _to_list_summary(
+    async def search_profiles(
+        self,
+        current_user_id: str,
+        query: str,
+    ) -> FollowingListResponse:
+        users = await self.auth_repository.search_users_by_username(query)
+
+        result_users = [
+            UserProfileResponse(
+                id=str(user.id),
+                username=user.username,
+                avatar_url=user.avatar_url,
+                created_at=user.created_at,
+                role=user.role
+            )
+            for user in users
+            if str(user.id) != current_user_id
+        ]
+
+        return FollowingListResponse(users=result_users)
+
+    async def _to_list_summary(
         self,
         user_list: UserList,
         can_add: bool,
         can_remove: bool,
     ) -> ListSummaryResponse:
+        items = await self.list_repository.list_items(str(user_list.id))
+        preview_item_url = self._select_preview_item_url(items)
+
         return ListSummaryResponse(
             id=str(user_list.id),
             name=user_list.name,
@@ -148,6 +176,34 @@ class SocialService:
             is_public=user_list.is_public,
             created_at=user_list.created_at,
             updated_at=user_list.updated_at,
+            items_count=len(items),
+            preview_item_url=preview_item_url,
             can_add=can_add,
             can_remove=can_remove,
         )
+
+    def _select_preview_item_url(self, items: list[ListItem]) -> str | None:
+        if not items:
+            return None
+
+        type_counts = {"steam": 0, "modpack": 0, "other": 0}
+        for item in items:
+            type_counts[self._resolve_item_type(item.url)] += 1
+
+        preferred_type = max(
+            type_counts,
+            key=lambda item_type: (type_counts[item_type], item_type != "other"),
+        )
+
+        for item in items:
+            if self._resolve_item_type(item.url) == preferred_type:
+                return item.url
+
+        return items[0].url
+
+    def _resolve_item_type(self, url: str) -> str:
+        if url.startswith("https://store.steampowered.com/app/"):
+            return "steam"
+        if url.startswith("https://www.curseforge.com/minecraft/modpacks/"):
+            return "modpack"
+        return "other"

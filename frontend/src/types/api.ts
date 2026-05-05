@@ -1,0 +1,131 @@
+export type ThemeMode = "system" | "light" | "dark";
+
+export const roleDisplayMap: Record<string, string> = {
+  user: "Пользователь",
+  admin: "Администратор",
+};
+
+export type UserProfile = {
+  id: string;
+  username: string;
+  avatar_url: string | null;
+  created_at: string;
+  role: "admin" | "moder" | "user";
+};
+
+export type AuthUser = {
+  id: string;
+  username: string;
+  email: string | null;
+  avatar_url: string | null;
+  role: "admin" | "moder" | "user";
+  suspended: boolean;
+  created_at: string;
+};
+
+export type AuthProvider = {
+  name: string;
+  image_url: string;
+};
+
+export type ProvidersListResponse = {
+  providers: AuthProvider[];
+};
+
+export type FollowingListResponse = {
+  users: UserProfile[];
+};
+
+export type ListSummary = {
+  id: string;
+  name: string;
+  owner_id: string;
+  is_public: boolean;
+  created_at: string;
+  updated_at: string;
+  items_count: number;
+  preview_item_url: string | null;
+  can_add: boolean;
+  can_remove: boolean;
+};
+
+export type ListCollectionResponse = {
+  lists: ListSummary[];
+};
+
+export type TrackedList = {
+  owner: UserProfile;
+  list: ListSummary;
+};
+
+export type ListItemVoteType = "like" | "dislike";
+
+export type ListItemMetadata = {
+  source_type: "steam" | "modpack" | "other";
+  name: string;
+  description: string;
+  tags: string[];
+  images: string[];
+  steam_reviews_percent: number | null;
+  modpack_downloads: number | null;
+  last_parsed_at: string;
+};
+
+export type ListItem = {
+  id: string;
+  list_id: string;
+  url: string;
+  added_by_user_id: string;
+  created_at: string;
+  likes: number;
+  dislikes: number;
+  current_vote: ListItemVoteType | null;
+  metadata: ListItemMetadata | null;
+};
+
+export type ListItemsResponse = {
+  items: ListItem[];
+};
+
+export type ListMember = {
+  id: string;
+  list_id: string;
+  user_id: string;
+  can_add: boolean;
+  can_remove: boolean;
+  created_at: string;
+};
+
+export type ListMembersResponse = {
+  members: ListMember[];
+};
+
+export type InviteLink = {
+  id: string;
+  list_id: string;
+  token: string;
+  can_add: boolean;
+  can_remove: boolean;
+  is_active: boolean;
+  created_at: string;
+};
+
+export type InviteLinksResponse = {
+  invites: InviteLink[];
+};
+
+export type JoinInviteResponse = {
+  list: ListSummary;
+  membership: ListMember | null;
+};
+
+export type VoteUser = {
+  id: string;
+  username: string;
+  avatar_url: string | null;
+};
+
+export type ItemVotesResponse = {
+  likes: VoteUser[];
+  dislikes: VoteUser[];
+};

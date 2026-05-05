@@ -1,1 +1,2 @@
 from .auth_middleware import AuthMiddleware as AuthMiddleware
+from .auth_middleware import OptionalAuthMiddleware as OptionalAuthMiddleware

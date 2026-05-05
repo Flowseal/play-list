@@ -21,9 +21,13 @@ class Settings(BaseSettings):
 
     # Domain
     domain: Optional[str] = None
+    frontend_url: str = "http://localhost:5173"
 
     # CORS
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8080"]
+
+    list_item_metadata_reparse_interval_seconds: int = 86400
+    list_item_metadata_reparse_delay_seconds: int = 2
 
     class Config:
         env_file = ".env"

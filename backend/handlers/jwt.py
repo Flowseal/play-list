@@ -38,15 +38,22 @@ class JWT:
 
     @staticmethod
     def set_auth_cookie(
-        response: Response, name: str, token: str, max_age: int, path: str = "/"
+        response: Response,
+        name: str,
+        token: str,
+        max_age: int,
+        path: str = "/",
+        use_domain: bool = True,
+        secure: bool | None = None,
     ):
-        domain = f".{settings.domain}" if settings.domain else None
+        domain = f".{settings.domain}" if settings.domain and use_domain else None
+        secure_cookie = settings.cookie_secure if secure is None else secure
         response.set_cookie(
             key=name,
             value=token,
             max_age=max_age,
             httponly=True,
-            secure=settings.cookie_secure,
+            secure=secure_cookie,
             samesite="lax",
             domain=domain,
             path=path,
@@ -65,13 +72,37 @@ class JWT:
         return JWT.create_token(payload)
 
     @staticmethod
-    def set_access_token_cookie(response: Response, user: User):
+    def set_access_token_cookie(
+        response: Response,
+        user: User,
+        use_domain: bool = True,
+        secure: bool | None = None,
+    ):
         access_token = JWT.create_access_token(user)
         max_age = settings.jwt_access_token_expire_minutes * 60
-        JWT.set_auth_cookie(response, "access_token", access_token, max_age)
+        JWT.set_auth_cookie(
+            response,
+            "access_token",
+            access_token,
+            max_age,
+            use_domain=use_domain,
+            secure=secure,
+        )
 
     @staticmethod
-    def set_refresh_token_cookie(response: Response, user: User):
+    def set_refresh_token_cookie(
+        response: Response,
+        user: User,
+        use_domain: bool = True,
+        secure: bool | None = None,
+    ):
         refresh_token = JWT.create_refresh_token(user)
         max_age = settings.jwt_refresh_token_expire_days * 24 * 60 * 60
-        JWT.set_auth_cookie(response, "refresh_token", refresh_token, max_age)
+        JWT.set_auth_cookie(
+            response,
+            "refresh_token",
+            refresh_token,
+            max_age,
+            use_domain=use_domain,
+            secure=secure,
+        )

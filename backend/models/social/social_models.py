@@ -28,6 +28,8 @@ class UserProfileResponse(BaseModel):
     id: str
     username: str
     avatar_url: Optional[str] = None
+    created_at: datetime
+    role: str
 
     @field_validator("id", mode="before")
     @classmethod

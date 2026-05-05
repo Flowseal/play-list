@@ -2,6 +2,7 @@ from models.auth import AuthProvider, User
 from datetime import datetime, timezone
 from pymongo import ReturnDocument
 from models.auth.user import Role
+import re
 
 
 class AuthRepository:
@@ -28,6 +29,21 @@ class AuthRepository:
             if user:
                 users.append(user)
         return users
+
+    async def search_users_by_username(self, query: str, limit: int = 20) -> list[User]:
+        normalized_query = query.strip()
+        if not normalized_query:
+            return []
+
+        escaped_query = re.escape(normalized_query)
+        return await User.find(
+            {
+                "username": {
+                    "$regex": escaped_query,
+                    "$options": "i",
+                }
+            }
+        ).limit(limit).to_list()
 
     async def get_user_by_provider_data(
         self, provider_id: str, provider_user_id: str

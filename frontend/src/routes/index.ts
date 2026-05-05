@@ -1,0 +1,13 @@
+export const RoutePath = {
+  Root: "/",
+  Home: "/",
+  Lists: "/lists",
+  ListDetails: "/lists/:listId",
+  Friends: "/friends",
+  PublicProfile: "/profiles/:userId",
+  Auth: "/auth",
+  NotFound: "*",
+} as const;
+
+export const getPublicProfilePath = (userId: string): string => `/profiles/${userId}`;
+export const getListPath = (listId: string): string => `/lists/${listId}`;

@@ -59,6 +59,27 @@ class ListItem(Document):
         ]
 
 
+class ListItemMetadata(Document):
+    item_id: str
+    normalized_url: Optional[str] = None
+    name: Optional[str] = None
+    source_type: str
+    description: str
+    tags: list[str] = Field(default_factory=list)
+    images: list[str] = Field(default_factory=list)
+    steam_reviews_percent: Optional[int] = None
+    modpack_downloads: Optional[int] = None
+    last_parsed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    class Settings:
+        name = "list_item_metadata"
+        indexes = [
+            IndexModel([("item_id", ASCENDING)], unique=True, name="uq_list_item_metadata_item"),
+            IndexModel([("last_parsed_at", ASCENDING)]),
+        ]
+
+
 class ListInviteLink(Document):
     list_id: str
     token: str
@@ -136,6 +157,8 @@ class ListSummaryResponse(BaseModel):
     is_public: bool
     created_at: datetime
     updated_at: datetime
+    items_count: int = 0
+    preview_item_url: Optional[str] = None
     can_add: bool = False
     can_remove: bool = False
 
@@ -167,6 +190,17 @@ class ListMembersResponse(BaseModel):
     members: list[ListMemberResponse]
 
 
+class ListItemMetadataResponse(BaseModel):
+    name: str
+    source_type: str
+    description: str
+    tags: list[str] = Field(default_factory=list)
+    images: list[str] = Field(default_factory=list)
+    steam_reviews_percent: Optional[int] = None
+    modpack_downloads: Optional[int] = None
+    last_parsed_at: datetime
+
+
 class ListItemResponse(BaseModel):
     id: str
     list_id: str
@@ -176,6 +210,7 @@ class ListItemResponse(BaseModel):
     likes: int = 0
     dislikes: int = 0
     current_vote: Optional[ListItemVoteType] = None
+    metadata: Optional[ListItemMetadataResponse] = None
 
     @field_validator("id", mode="before")
     @classmethod
@@ -185,6 +220,22 @@ class ListItemResponse(BaseModel):
 
 class ListItemsResponse(BaseModel):
     items: list[ListItemResponse]
+
+
+class VoteUserResponse(BaseModel):
+    id: str
+    username: str
+    avatar_url: Optional[str] = None
+
+    @field_validator("id", mode="before")
+    @classmethod
+    def cast_id_to_str(cls, value):
+        return str(value)
+
+
+class ItemVotesResponse(BaseModel):
+    likes: list[VoteUserResponse]
+    dislikes: list[VoteUserResponse]
 
 
 class InviteLinkResponse(BaseModel):

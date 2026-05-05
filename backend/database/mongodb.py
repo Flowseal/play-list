@@ -2,7 +2,7 @@ from pymongo import AsyncMongoClient
 from beanie import init_beanie
 
 from models.auth import AuthProvider, User
-from models.lists import ItemVote, ListInviteLink, ListItem, ListMember, UserList
+from models.lists import ItemVote, ListInviteLink, ListItem, ListItemMetadata, ListMember, UserList
 from models.social import Follow
 from settings import settings
 
@@ -23,6 +23,7 @@ async def connect_to_mongo():
             UserList,
             ListMember,
             ListItem,
+            ListItemMetadata,
             ListInviteLink,
             ItemVote,
             Follow,

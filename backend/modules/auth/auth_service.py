@@ -12,6 +12,7 @@ from exceptions.auth_exceptions import (
     InvalidStateError,
     TokenError,
 )
+from settings import settings
 
 oauth_states: Dict[str, str] = {}
 
@@ -21,8 +22,24 @@ class AuthService:
         self.auth_repository = auth_repository
 
     def _get_redirect_uri(self, request: Request) -> str:
-        protocol = "http" if "localhost" in request.url.netloc else "https"
+        protocol = "http" if self._is_local_request(request) else "https"
         return f"{protocol}://{request.url.netloc}/auth/callback"
+
+    def _is_local_request(self, request: Request) -> bool:
+        hostname = request.url.hostname or ""
+        return hostname in {"localhost", "127.0.0.1"} or hostname.endswith(".localhost")
+
+    def _resolve_cookie_options(self, request: Request | None) -> tuple[bool, bool]:
+        if request is None:
+            return True, settings.cookie_secure
+
+        is_local_request = self._is_local_request(request)
+        use_domain = not is_local_request
+        secure = settings.cookie_secure and not is_local_request
+        return use_domain, secure
+
+    def get_post_auth_redirect_url(self) -> str:
+        return settings.frontend_url
 
     async def get_available_providers(self) -> list[AuthProvider]:
         return await self.auth_repository.get_available_providers()
@@ -182,12 +199,39 @@ class AuthService:
 
         return user
 
-    def set_access_token(self, response: Response, user: User):
-        JWT.set_access_token_cookie(response, user)
+    def set_access_token(
+        self,
+        response: Response,
+        user: User,
+        request: Request | None = None,
+    ):
+        use_domain, secure = self._resolve_cookie_options(request)
+        JWT.set_access_token_cookie(
+            response,
+            user,
+            use_domain=use_domain,
+            secure=secure,
+        )
 
-    def set_refresh_token(self, response: Response, user: User):
-        JWT.set_refresh_token_cookie(response, user)
+    def set_refresh_token(
+        self,
+        response: Response,
+        user: User,
+        request: Request | None = None,
+    ):
+        use_domain, secure = self._resolve_cookie_options(request)
+        JWT.set_refresh_token_cookie(
+            response,
+            user,
+            use_domain=use_domain,
+            secure=secure,
+        )
 
-    def set_auth_tokens(self, response: Response, user: User):
-        self.set_access_token(response, user)
-        self.set_refresh_token(response, user)
+    def set_auth_tokens(
+        self,
+        response: Response,
+        user: User,
+        request: Request | None = None,
+    ):
+        self.set_access_token(response, user, request=request)
+        self.set_refresh_token(response, user, request=request)
