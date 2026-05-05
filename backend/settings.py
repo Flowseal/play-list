@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     # Domain
     domain: Optional[str] = None
     frontend_url: str = "http://localhost:5173"
+    vite_backend_url: Optional[str] = "http://localhost:8000"
 
     # CORS
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8080"]
