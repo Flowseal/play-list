@@ -3,7 +3,7 @@ import html
 import re
 import requests
 import json
-import os
+from settings import settings
 from dataclasses import dataclass
 from urllib.parse import urlparse, quote, urlencode
 
@@ -39,7 +39,7 @@ class ListItemMetadataParser:
     CURSEFORGE_API_BASE = "https://api.curseforge.com/v1"
     CURSEFORGE_GAME_ID = 432
     CURSEFORGE_MODPACK_CLASS_ID = 4471
-    CURSEFORGE_API_KEY = os.getenv("CURSEFORGE_API_KEY")
+    CURSEFORGE_API_KEY = settings.curseforge_api_key
 
     def resolve_source(self, url: str) -> ParsedSourceRef:
         parsed = urlparse(url.strip())
