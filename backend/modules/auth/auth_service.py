@@ -22,6 +22,10 @@ class AuthService:
         self.auth_repository = auth_repository
 
     def _get_redirect_uri(self, request: Request) -> str:
+        configured_backend_url = (settings.vite_backend_url or "").strip()
+        if configured_backend_url:
+            return f"{configured_backend_url.rstrip('/')}/auth/callback"
+
         protocol = "http" if self._is_local_request(request) else "https"
         return f"{protocol}://{request.url.netloc}/auth/callback"
 
