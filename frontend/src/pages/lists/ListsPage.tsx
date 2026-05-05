@@ -2,36 +2,17 @@ import { AuthRequiredCard } from "@/components/auth/AuthRequiredCard";
 import { ListCard } from "@/components/lists/ListCard";
 import { ListNameModal } from "@/components/lists/ListNameModal";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-} from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStoreValue } from "@/hooks/useStoreValue";
+import {
+  EmptyListState,
+  ListsSkeletonCards,
+  SectionGrid,
+} from "@/pages/lists/lists-page/ListsPageParts";
 import { rootStore } from "@/stores/root-store";
 import type { ListSummary } from "@/types/api";
 import { Eye, EyeOff, Trash } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-
-function SectionGrid({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="space-y-3">
-      <div className="space-y-1">
-        <h2 className="text-xl font-semibold">{title}</h2>
-        <p className="text-muted-foreground text-sm">{description}</p>
-      </div>
-      <div className="flex flex-wrap gap-3">{children}</div>
-    </section>
-  );
-}
+import { useEffect, useMemo, useState } from "react";
 
 export function ListsPage() {
   const isAuthenticated = useStoreValue(() => rootStore.sessionStore.isAuthenticated);
@@ -98,18 +79,9 @@ export function ListsPage() {
 
         <div className="flex flex-wrap gap-3">
           {isLoadingLists ? (
-            loadingCardCount.map((index) => (
-              <Card key={index} className="h-[260px] w-[180px] p-3">
-                <Skeleton className="h-[104px] w-full" />
-                <Skeleton className="mt-3 h-5 w-5/6" />
-                <Skeleton className="mt-2 h-4 w-1/2" />
-                <Skeleton className="mt-6 h-7 w-full" />
-              </Card>
-            ))
+            <ListsSkeletonCards cardKeys={loadingCardCount} withFooter />
           ) : myLists.length === 0 ? (
-            <Card>
-              <CardContent className="text-muted-foreground py-6">Пока пусто.</CardContent>
-            </Card>
+            <EmptyListState text="Пока пусто." />
           ) : (
             myLists.map((list) => {
               const isPending = rootStore.listsStore.isListActionPending(list.id);
@@ -161,17 +133,9 @@ export function ListsPage() {
         description="Списки других пользователей с выданными вам правами."
       >
         {isLoadingLists ? (
-          loadingCardCount.map((index) => (
-            <Card key={index} className="h-[260px] w-[180px] p-3">
-              <Skeleton className="h-[104px] w-full" />
-              <Skeleton className="mt-3 h-5 w-5/6" />
-              <Skeleton className="mt-2 h-4 w-1/2" />
-            </Card>
-          ))
+          <ListsSkeletonCards cardKeys={loadingCardCount} withFooter={false} />
         ) : sharedLists.length === 0 ? (
-          <Card>
-            <CardContent className="text-muted-foreground py-6">Пока пусто.</CardContent>
-          </Card>
+          <EmptyListState text="Пока пусто." />
         ) : (
           sharedLists.map((list) => (
             <ListCard
@@ -187,19 +151,9 @@ export function ListsPage() {
         description="Списки отслеживаемых людей, отсортированные по последнему обновлению."
       >
         {isLoadingTracked ? (
-          loadingCardCount.map((index) => (
-            <Card key={index} className="h-[260px] w-[180px] p-3">
-              <Skeleton className="h-[104px] w-full" />
-              <Skeleton className="mt-3 h-5 w-5/6" />
-              <Skeleton className="mt-2 h-4 w-1/2" />
-            </Card>
-          ))
+          <ListsSkeletonCards cardKeys={loadingCardCount} withFooter={false} />
         ) : trackedLists.length === 0 ? (
-          <Card>
-            <CardContent className="text-muted-foreground py-6">
-              Пока нет отслеживаемых списков.
-            </CardContent>
-          </Card>
+          <EmptyListState text="Пока нет отслеживаемых списков." />
         ) : (
           trackedLists.map(({ owner, list }) => (
             <ListCard

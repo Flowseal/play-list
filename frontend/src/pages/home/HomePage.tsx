@@ -9,19 +9,9 @@ import {
 
 const updates = [
   {
-    title: "Переход на новый стек фронтенда",
-    description: "Роутинг на react-router, состояние на mobx, UI на shadcn.",
-    type: "frontend",
-  },
-  {
-    title: "Добавлены разделы Списки и Друзья",
-    description: "База для интеграции с /lists/*, /profiles/* и /follows/*.",
+    title: "Релиз 🎉",
+    description: "<Release />",
     type: "product",
-  },
-  {
-    title: "Поддержка тем",
-    description: "Системная, светлая и тёмная тема с переключением из левой панели.",
-    type: "ux",
   },
 ];
 

@@ -7,4 +7,5 @@ pydantic-settings
 pymongo
 python-dotenv
 uvicorn
+requests
 tls_client

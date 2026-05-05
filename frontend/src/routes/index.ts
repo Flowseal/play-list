@@ -11,3 +11,5 @@ export const RoutePath = {
 
 export const getPublicProfilePath = (userId: string): string => `/profiles/${userId}`;
 export const getListPath = (listId: string): string => `/lists/${listId}`;
+
+export const PENDING_INVITE_REDIRECT_KEY = "pendingInviteRedirectPath";

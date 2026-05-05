@@ -70,20 +70,19 @@ export function ListCard({
           </p>
           <p className="text-muted-foreground text-xs">Элементов: {list.items_count}</p>
           <p className="text-muted-foreground text-xs">{list.is_public ? "Публичный" : "Приватный"}</p>
+          {owner ? (
+            <Link
+              to={getPublicProfilePath(owner.id)}
+              className="text-muted-foreground hover:text-foreground truncate text-xs underline-offset-4 hover:underline"
+            >
+            @{owner.username}
+          </Link>
+        ) : null}
         </div>
       </Link>
 
       <div className="border-border mt-auto px-2 pt-1 pb-2">
-        {owner ? (
-          <Link
-            to={getPublicProfilePath(owner.id)}
-            className="text-muted-foreground hover:text-foreground block truncate text-xs underline-offset-4 hover:underline"
-          >
-            @{owner.username}
-          </Link>
-        ) : null}
-
-        {footerActions ? <div className="mt-1 flex gap-1">{footerActions}</div> : null}
+        {footerActions ? <div className=" flex gap-1">{footerActions}</div> : null}
       </div>
     </Card>
   );

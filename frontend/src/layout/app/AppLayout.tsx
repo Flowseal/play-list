@@ -2,7 +2,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useStoreValue } from "@/hooks/useStoreValue";
-import { getPublicProfilePath, RoutePath } from "@/routes";
+import { getPublicProfilePath, PENDING_INVITE_REDIRECT_KEY, RoutePath } from "@/routes";
 import { rootStore } from "@/stores/root-store";
 import {
   House,
@@ -16,7 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
 type NavItem = {
   to: string;
@@ -53,6 +53,7 @@ const themeOptions: Array<{
 
 export const AppLayout: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [isExpanded, setIsExpanded] = useState(false);
   const currentUser = useStoreValue(() => rootStore.sessionStore.user);
   const isAuthenticated = useStoreValue(() => rootStore.sessionStore.isAuthenticated);
@@ -61,6 +62,30 @@ export const AppLayout: React.FC = () => {
   useEffect(() => {
     void rootStore.sessionStore.refreshSession();
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      return;
+    }
+
+    const pendingPath = localStorage.getItem(PENDING_INVITE_REDIRECT_KEY);
+    if (!pendingPath) {
+      return;
+    }
+
+    localStorage.removeItem(PENDING_INVITE_REDIRECT_KEY);
+
+    if (!pendingPath.startsWith("/lists/")) {
+      return;
+    }
+
+    const currentPath = `${location.pathname}${location.search}`;
+    if (currentPath === pendingPath) {
+      return;
+    }
+
+    navigate(pendingPath, { replace: true });
+  }, [isAuthenticated, location.pathname, location.search, navigate]);
 
   const ThemeIcon = themeIconMap[selectedTheme];
 
