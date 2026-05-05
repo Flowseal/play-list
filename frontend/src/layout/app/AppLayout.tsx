@@ -99,7 +99,7 @@ export const AppLayout: React.FC = () => {
     <div className="bg-background flex min-h-screen">
       <aside
         className={[
-          "border-r border-border bg-card text-card-foreground flex min-h-screen flex-col transition-[width] duration-300 ease-in-out",
+          "border-r border-border bg-card text-card-foreground sticky top-0 flex h-screen shrink-0 flex-col self-start transition-[width] duration-300 ease-in-out",
           isExpanded ? "w-72" : "w-20",
         ].join(" ")}
       >

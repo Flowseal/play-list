@@ -379,7 +379,7 @@ export function ListItemCard({
   const images = item.metadata?.images ?? [];
 
   return (
-    <Card className="relative w-full overflow-hidden gap-0 py-0">
+    <Card className="relative h-[400px] w-full overflow-hidden gap-0 py-0">
       {canDelete ? (
         <Button
           size="icon"
@@ -399,7 +399,7 @@ export function ListItemCard({
 
       <div
         className={[
-          "grid min-h-[400px] transition-[grid-template-columns] duration-400",
+          "grid h-full transition-[grid-template-columns] duration-400",
           isPreviewHover ? "md:grid-cols-[710px_1fr]" : "md:grid-cols-[280px_1fr]",
         ].join(" ")}
       >
@@ -412,8 +412,8 @@ export function ListItemCard({
           />
         </Link>
 
-        <div className="flex h-full flex-col justify-between p-5">
-          <div className="space-y-3">
+        <div className="flex h-full min-h-0 flex-col justify-between p-5">
+          <div className="min-h-0 space-y-3 overflow-hidden">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold">{name}</span>
               <Badge variant="secondary">
@@ -446,7 +446,9 @@ export function ListItemCard({
               ))}
             </div>
 
-            <p className="text-sm leading-6">{description}</p>
+            <p className="overflow-hidden text-sm leading-6 [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:5]">
+              {description}
+            </p>
           </div>
 
           <div className="mt-4 flex flex-wrap gap-2">
