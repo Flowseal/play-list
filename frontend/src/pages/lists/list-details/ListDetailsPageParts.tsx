@@ -400,7 +400,7 @@ export function ListItemCard({
       <div
         className={[
           "grid h-full transition-[grid-template-columns] duration-400",
-          isPreviewHover ? "md:grid-cols-[710px_1fr]" : "md:grid-cols-[280px_1fr]",
+          isPreviewHover && images.length > 1 ? "md:grid-cols-[710px_1fr]" : "md:grid-cols-[280px_1fr]",
         ].join(" ")}
       >
         <Link to={item.url} target="_blank" rel="noreferrer" className="block h-full">
