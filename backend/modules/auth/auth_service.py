@@ -1,6 +1,6 @@
 import httpx
 from fastapi import Response, HTTPException, Depends, Request
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 from uuid import uuid4
 from typing import Dict, Any
 
@@ -31,7 +31,15 @@ class AuthService:
 
     def _is_local_request(self, request: Request) -> bool:
         hostname = request.url.hostname or ""
-        return hostname in {"localhost", "127.0.0.1"} or hostname.endswith(".localhost")
+        return self._is_local_hostname(hostname)
+
+    def _is_local_hostname(self, hostname: str) -> bool:
+        normalized = hostname.lower()
+        return normalized in {"localhost", "127.0.0.1"} or normalized.endswith(".localhost")
+
+    def _is_local_url(self, url: str) -> bool:
+        parsed = urlparse(url)
+        return self._is_local_hostname(parsed.hostname or "")
 
     def _resolve_cookie_options(self, request: Request | None) -> tuple[bool, bool]:
         if request is None:
@@ -43,7 +51,11 @@ class AuthService:
         return use_domain, secure
 
     def get_post_auth_redirect_url(self) -> str:
-        return settings.frontend_url
+        configured_domain = (settings.domain or "").strip()
+        if configured_domain:
+            return f"https://{configured_domain}"
+
+        return "http://localhost:5173"
 
     async def get_available_providers(self) -> list[AuthProvider]:
         return await self.auth_repository.get_available_providers()
