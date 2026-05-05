@@ -272,7 +272,7 @@ class ListItemMetadataParser:
         headers = {
             "x-api-key": self.CURSEFORGE_API_KEY,
             "Accept": "application/json",
-            "User-Agent": "FlowSeal-MetadataParser/1.0",
+            "User-Agent": "PrismLauncher",
         }
 
         try:
