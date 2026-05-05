@@ -39,10 +39,7 @@ class ListItemMetadataParser:
     CURSEFORGE_API_BASE = "https://api.curseforge.com/v1"
     CURSEFORGE_GAME_ID = 432
     CURSEFORGE_MODPACK_CLASS_ID = 4471
-    CURSEFORGE_API_KEY = os.getenv(
-        "CURSEFORGE_API_KEY",
-        "$2a$10$wuAJuNZuted3NORVmpgUC.m8sI.pv1tOPKZyBgLFGjxFp/br0lZCC",
-    )
+    CURSEFORGE_API_KEY = os.getenv("CURSEFORGE_API_KEY")
 
     def resolve_source(self, url: str) -> ParsedSourceRef:
         parsed = urlparse(url.strip())

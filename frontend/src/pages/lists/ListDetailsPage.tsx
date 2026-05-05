@@ -37,8 +37,47 @@ import {
   VotersModal,
 } from "@/pages/lists/list-details/ListDetailsPageParts";
 import { Settings2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
+
+const LIST_LAST_VIEWED_AT_KEY_PREFIX = "list-last-viewed-at:";
+const LIST_LAST_VIEWED_UPDATE_DELAY_MS = 10_000;
+
+const getListLastViewedAtKey = (listId: string): string =>
+  `${LIST_LAST_VIEWED_AT_KEY_PREFIX}${listId}`;
+
+const normalizeDateString = (value: string): string => {
+  const trimmed = value.trim().replace(" ", "T");
+  const match = trimmed.match(
+    /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/,
+  );
+
+  if (!match) {
+    return trimmed;
+  }
+
+  const base = match[1];
+  const fraction = match[2] ? match[2].slice(0, 4) : "";
+  const timezone = match[3] ?? "Z";
+  return `${base}${fraction}${timezone}`;
+};
+
+const toTimestamp = (value: string | null | undefined): number => {
+  if (!value) {
+    return 0;
+  }
+
+  const timestamp = Date.parse(normalizeDateString(value));
+  return Number.isNaN(timestamp) ? 0 : timestamp;
+};
+
+const getItemUpdatedTimestamp = (item: ListItem): number => {
+  const updatedTimestamp = toTimestamp(item.updated_at);
+  if (updatedTimestamp > 0) {
+    return updatedTimestamp;
+  }
+  return toTimestamp(item.created_at);
+};
 
 export function ListDetailsPage() {
   const { listId } = useParams();
@@ -91,6 +130,7 @@ export function ListDetailsPage() {
   const [isCreatingInvite, setIsCreatingInvite] = useState(false);
   const [isDeletingInviteId, setIsDeletingInviteId] = useState<string | null>(null);
   const [copiedInviteId, setCopiedInviteId] = useState<string | null>(null);
+  const [lastViewedAtTimestamp, setLastViewedAtTimestamp] = useState<number | null>(null);
 
   const isOwnList = listInfo?.owner_id === currentUserId;
   const isListActionPending = useStoreValue(() =>
@@ -98,12 +138,39 @@ export function ListDetailsPage() {
   );
   const inviteToken = searchParams.get("invite")?.trim() ?? "";
 
+  const sortedItems = useMemo(
+    () => [...items].sort((left, right) => getItemUpdatedTimestamp(right) - getItemUpdatedTimestamp(left)),
+    [items],
+  );
+
+  const firstSeenItemIndex = useMemo(() => {
+    if (lastViewedAtTimestamp === null) {
+      return -1;
+    }
+
+    return sortedItems.findIndex((item) => getItemUpdatedTimestamp(item) <= lastViewedAtTimestamp);
+  }, [lastViewedAtTimestamp, sortedItems]);
+
+  const showSeenDivider = firstSeenItemIndex > 0;
+
+  useEffect(() => {
+    if (!listId) {
+      setLastViewedAtTimestamp(null);
+      return;
+    }
+
+    const rawLastViewedAt = localStorage.getItem(getListLastViewedAtKey(listId));
+    const parsedTimestamp = toTimestamp(rawLastViewedAt);
+    setLastViewedAtTimestamp(parsedTimestamp > 0 ? parsedTimestamp : null);
+  }, [listId]);
+
   useEffect(() => {
     if (!listId) {
       return;
     }
 
     let cancelled = false;
+    let lastViewedTimeoutId: number | null = null;
 
     const loadList = async () => {
       setIsLoading(true);
@@ -129,6 +196,13 @@ export function ListDetailsPage() {
 
         setListInfo(loadedList);
         setItems(loadedItems.items);
+
+        lastViewedTimeoutId = window.setTimeout(() => {
+          if (cancelled) {
+            return;
+          }
+          localStorage.setItem(getListLastViewedAtKey(listId), new Date().toISOString());
+        }, LIST_LAST_VIEWED_UPDATE_DELAY_MS);
 
         const uniqueAuthorIds = Array.from(
           new Set(loadedItems.items.map((item) => item.added_by_user_id)),
@@ -175,6 +249,9 @@ export function ListDetailsPage() {
 
     return () => {
       cancelled = true;
+      if (lastViewedTimeoutId !== null) {
+        window.clearTimeout(lastViewedTimeoutId);
+      }
     };
   }, [inviteToken, isAuthenticated, listId, navigate]);
 
@@ -654,7 +731,7 @@ export function ListDetailsPage() {
               <CardHeader>
                 <CardTitle>Добавить элемент по ссылке</CardTitle>
                 <CardDescription>
-                  Поддерживаются Steam и Curseforge modpack ссылки
+                  Поддерживаются Steam и Curseforge-modpack ссылки
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-3 md:flex-row">
@@ -675,26 +752,38 @@ export function ListDetailsPage() {
               </CardContent>
             </Card>
           ) : null}
-          
-          {items.length > 0
-            ? items.map((item) => (
-                <ListItemCard
-                  key={item.id}
-                  item={item}
-                  addedByLabel={addedByUsernames[item.added_by_user_id]
-                    ? `@${addedByUsernames[item.added_by_user_id]}`
-                    : item.added_by_user_id}
-                  isAuthenticated={isAuthenticated}
-                  canDelete={Boolean(
-                    isAuthenticated
-                    && currentUserId
-                    && (isOwnList || currentUserId === item.added_by_user_id),
-                  )}
-                  onVote={handleVote}
-                  onOpenVotes={openVotes}
-                  onAddToMyList={openAddToMyList}
-                  onDelete={handleDeleteItem}
-                />
+
+          {error ? <p className="text-destructive text-sm">{error}</p> : null}
+
+          {sortedItems.length > 0
+            ? sortedItems.map((item, index) => (
+                <Fragment key={item.id}>
+                  {showSeenDivider && index === firstSeenItemIndex ? (
+                    <div className="relative py-2">
+                      <div className="border-border border-t border-dashed" />
+                      <span className="bg-background text-muted-foreground absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 px-3 text-xs font-medium whitespace-nowrap">
+                        Уже видели
+                      </span>
+                    </div>
+                  ) : null}
+
+                  <ListItemCard
+                    item={item}
+                    addedByLabel={addedByUsernames[item.added_by_user_id]
+                      ? `@${addedByUsernames[item.added_by_user_id]}`
+                      : item.added_by_user_id}
+                    isAuthenticated={isAuthenticated}
+                    canDelete={Boolean(
+                      isAuthenticated
+                      && currentUserId
+                      && (isOwnList || currentUserId === item.added_by_user_id),
+                    )}
+                    onVote={handleVote}
+                    onOpenVotes={openVotes}
+                    onAddToMyList={openAddToMyList}
+                    onDelete={handleDeleteItem}
+                  />
+                </Fragment>
               ))
             : null}
         </>
@@ -705,8 +794,6 @@ export function ListDetailsPage() {
           </CardContent>
         </Card>
       )}
-
-      {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
       <VotersModal
         isOpen={votesModalItemId !== null}

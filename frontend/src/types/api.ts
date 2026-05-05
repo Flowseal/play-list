@@ -78,6 +78,7 @@ export type ListItem = {
   url: string;
   added_by_user_id: string;
   created_at: string;
+  updated_at?: string | null;
   likes: number;
   dislikes: number;
   current_vote: ListItemVoteType | null;
