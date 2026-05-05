@@ -69,6 +69,7 @@ class ListItemMetadata(Document):
     images: list[str] = Field(default_factory=list)
     steam_reviews_percent: Optional[int] = None
     modpack_downloads: Optional[int] = None
+    modpack_minecraft_version: Optional[str] = None
     last_parsed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -198,6 +199,7 @@ class ListItemMetadataResponse(BaseModel):
     images: list[str] = Field(default_factory=list)
     steam_reviews_percent: Optional[int] = None
     modpack_downloads: Optional[int] = None
+    modpack_minecraft_version: Optional[str] = None
     last_parsed_at: datetime
 
 

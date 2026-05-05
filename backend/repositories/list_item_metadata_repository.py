@@ -21,6 +21,7 @@ class ListItemMetadataRepository:
         images: list[str],
         steam_reviews_percent: int | None,
         modpack_downloads: int | None,
+        modpack_minecraft_version: str | None,
         parsed_at: datetime | None = None,
     ) -> ListItemMetadata:
         now = parsed_at or datetime.now(timezone.utc)
@@ -36,6 +37,7 @@ class ListItemMetadataRepository:
             metadata.images = images
             metadata.steam_reviews_percent = steam_reviews_percent
             metadata.modpack_downloads = modpack_downloads
+            metadata.modpack_minecraft_version = modpack_minecraft_version
             metadata.last_parsed_at = now
             metadata.updated_at = now
             await metadata.save()
@@ -51,6 +53,7 @@ class ListItemMetadataRepository:
             images=images,
             steam_reviews_percent=steam_reviews_percent,
             modpack_downloads=modpack_downloads,
+            modpack_minecraft_version=modpack_minecraft_version,
             last_parsed_at=now,
             updated_at=now,
         )

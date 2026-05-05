@@ -375,6 +375,7 @@ export function ListItemCard({
   const description = item.metadata?.description ?? "Метаданные загружаются.";
   const steamReviews = item.metadata?.steam_reviews_percent ?? null;
   const modpackDownloads = item.metadata?.modpack_downloads ?? null;
+  const modpackMinecraftVersion = item.metadata?.modpack_minecraft_version ?? null;
   const images = item.metadata?.images ?? [];
 
   return (
@@ -432,7 +433,12 @@ export function ListItemCard({
               {resolvedType === "steam" ? getSteamReviewBadge(steamReviews) : null}
 
               {resolvedType === "modpack" ? (
-                <Badge variant="outline">Скачивания: {formatDownloads(modpackDownloads)}</Badge>
+                <>
+                  {modpackMinecraftVersion ? (
+                    <Badge variant="outline">Minecraft: {modpackMinecraftVersion}</Badge>
+                  ) : null}
+                  <Badge variant="outline">Скачивания: {formatDownloads(modpackDownloads)}</Badge>
+                </>
               ) : null}
 
               {tags.map((tag) => (

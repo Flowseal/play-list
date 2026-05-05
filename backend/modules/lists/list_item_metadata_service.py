@@ -33,6 +33,7 @@ class ListItemMetadataService:
                 images=[],
                 steam_reviews_percent=None,
                 modpack_downloads=None,
+                modpack_minecraft_version=None,
                 last_parsed_at=datetime.now(timezone.utc),
             )
 
@@ -46,6 +47,7 @@ class ListItemMetadataService:
                 images=[],
                 steam_reviews_percent=None,
                 modpack_downloads=None,
+                modpack_minecraft_version=None,
                 last_parsed_at=datetime.now(timezone.utc),
             )
 
@@ -107,6 +109,7 @@ class ListItemMetadataService:
             images=parsed.images,
             steam_reviews_percent=parsed.steam_reviews_percent,
             modpack_downloads=parsed.modpack_downloads,
+            modpack_minecraft_version=parsed.modpack_minecraft_version,
         )
 
     def _to_response(self, metadata, fallback_url: str) -> ListItemMetadataResponse:
@@ -118,6 +121,7 @@ class ListItemMetadataService:
             images=metadata.images,
             steam_reviews_percent=metadata.steam_reviews_percent,
             modpack_downloads=metadata.modpack_downloads,
+            modpack_minecraft_version=metadata.modpack_minecraft_version,
             last_parsed_at=self._normalize_utc(metadata.last_parsed_at),
         )
 
