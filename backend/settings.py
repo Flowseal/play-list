@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     # CORS
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8080"]
 
+    curseforge_api_key: Optional[str] = None
     list_item_metadata_reparse_interval_seconds: int = 86400
     list_item_metadata_reparse_delay_seconds: int = 2
 

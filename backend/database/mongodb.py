@@ -16,7 +16,7 @@ async def connect_to_mongo():
     )
 
     await init_beanie(
-        database=client.auth,
+        database=client.data,
         document_models=[
             AuthProvider,
             User,
