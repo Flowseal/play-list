@@ -129,7 +129,7 @@ class ListItemMetadataParser:
         data = game_payload.get("data") or {}
         return data
 
-    async def _fetch_steam_reviews_and_poster(self, app_id: str) -> tuple[int, str | None]:
+    async def _fetch_steam_reviews_and_poster(self, app_id: str) -> tuple[int | None, str | None]:
         payload = {
             "ids": [{"appid": app_id}],
             "context": {
@@ -165,7 +165,9 @@ class ListItemMetadataParser:
         if not library_capsule:
             return 0, None
         
-        reviews_percent = poster_json["response"]["store_items"][0]["reviews"]["summary_filtered"]["percent_positive"]
+        reviews_summary = poster_json["response"]["store_items"][0]["reviews"]["summary_filtered"]
+        reviews_count = reviews_summary["review_count"]
+        reviews_percent = reviews_summary["percent_positive"] if reviews_count > 0 else None
 
         return reviews_percent, f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{app_id}/{library_capsule}"
 
