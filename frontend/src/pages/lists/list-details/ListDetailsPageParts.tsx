@@ -467,7 +467,7 @@ export function ListItemCard({
             <Button
               variant={item.current_vote === "like" ? null : "outline"}
               onClick={() => void onVote(item, "like")}
-              className="bg-green-600/80 hover:bg-green-700/80"
+              className={item.current_vote === "like" && "bg-green-600/80" || ""}
             >
               <ThumbsUp /> ({item.likes})
             </Button>
