@@ -66,6 +66,7 @@ export type ListItemMetadata = {
   description: string;
   tags: string[];
   images: string[];
+  background_img: string | null;
   steam_reviews_percent: number | null;
   modpack_downloads: number | null;
   modpack_minecraft_version: string | null;

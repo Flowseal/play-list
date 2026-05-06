@@ -67,6 +67,7 @@ class ListItemMetadata(Document):
     description: str
     tags: list[str] = Field(default_factory=list)
     images: list[str] = Field(default_factory=list)
+    background_img: Optional[str] = None
     steam_reviews_percent: Optional[int] = None
     modpack_downloads: Optional[int] = None
     modpack_minecraft_version: Optional[str] = None
@@ -197,6 +198,7 @@ class ListItemMetadataResponse(BaseModel):
     description: str
     tags: list[str] = Field(default_factory=list)
     images: list[str] = Field(default_factory=list)
+    background_img: Optional[str] = None
     steam_reviews_percent: Optional[int] = None
     modpack_downloads: Optional[int] = None
     modpack_minecraft_version: Optional[str] = None

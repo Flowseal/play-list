@@ -376,6 +376,7 @@ export function ListItemCard({
   const steamReviews = item.metadata?.steam_reviews_percent ?? null;
   const modpackDownloads = item.metadata?.modpack_downloads ?? null;
   const modpackMinecraftVersion = item.metadata?.modpack_minecraft_version ?? null;
+  const backgroundImage = item.metadata?.background_img ?? null;
   const images = item.metadata?.images ?? [];
 
   return (
@@ -397,9 +398,20 @@ export function ListItemCard({
         </Button>
       ) : null}
 
+      {backgroundImage ? (
+        <div
+          className={[
+            "pointer-events-none absolute inset-0 z-0 transition-opacity duration-500",
+            isPreviewHover ? "opacity-10" : "opacity-5",
+          ].join(" ")}
+        >
+          <img src={backgroundImage} className="h-full w-full object-cover" />
+        </div>
+      ) : null}
+
       <div
         className={[
-          "grid h-full transition-[grid-template-columns] duration-400",
+          "relative z-10 grid h-full transition-[grid-template-columns] duration-400",
           isPreviewHover && images.length > 1 ? "md:grid-cols-[710px_1fr]" : "md:grid-cols-[280px_1fr]",
         ].join(" ")}
       >

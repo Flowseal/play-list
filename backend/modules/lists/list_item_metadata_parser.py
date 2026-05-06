@@ -28,6 +28,7 @@ class ParsedListItemMetadata:
     description: str
     tags: list[str]
     images: list[str]
+    background_img: str | None = None
     steam_reviews_percent: int | None = None
     modpack_downloads: int | None = None
     modpack_minecraft_version: str | None = None
@@ -83,20 +84,20 @@ class ListItemMetadataParser:
     async def _build_steam_metadata(self, source: ParsedSourceRef) -> ParsedListItemMetadata:
         app_id = source.source_key.split(":", 1)[1]
 
-        (data, details_tags), positive_percent, poster_url = await asyncio.gather(
+        data, (positive_percent, poster_url) = await asyncio.gather(
             self._fetch_steam_details(app_id),
-            self._fetch_steam_reviews_percent(app_id),
-            self._fetch_steam_poster(app_id),
+            self._fetch_steam_reviews_and_poster(app_id),
         )
 
         name = data.get("name")
         short_desc = data.get("short_description")
         header_image = data.get("header_image")
+        background_raw = str(data.get("background_raw") or "").strip() or None
         screenshots = [s["path_full"] for s in data.get("screenshots", [])]
 
         tags = []
-        tags.extend([t["description"] for t in details_tags.get("categories", []) if int(t.get("id")) in (9, 20, 49)])
-        tags.extend([t["description"] for t in details_tags.get("genres", []) if int(t.get("id")) not in (29, 37, 70)])
+        tags.extend([t["description"] for t in data.get("categories", []) if int(t.get("id")) in (9, 20, 49)])
+        tags.extend([t["description"] for t in data.get("genres", []) if int(t.get("id")) not in (29, 37, 70)])
 
         images = [poster_url or header_image, *screenshots]
 
@@ -108,12 +109,13 @@ class ListItemMetadataParser:
             description=short_desc or "Описание недоступно.",
             tags=tags,
             images=images,
+            background_img=background_raw,
             steam_reviews_percent=positive_percent,
             modpack_downloads=None,
         )
 
-    async def _fetch_steam_details(self, app_id: str) -> tuple[dict, dict]:
-        details_url = f"https://store.steampowered.com/api/appdetails?appids={app_id}&l=russian"
+    async def _fetch_steam_details(self, app_id: str) -> dict:
+        details_url = f"https://store.steampowered.com/api/appdetails?appids={app_id}&l=russian&cc=US"
         try:
             details_resp = await asyncio.to_thread(requests.get, details_url)
             details_json = details_resp.json()
@@ -125,46 +127,18 @@ class ListItemMetadataParser:
             raise InvalidListItemSourceError("Игра Steam не найдена или недоступна.")
 
         data = game_payload.get("data") or {}
+        return data
 
-        details_url_english = f"https://store.steampowered.com/api/appdetails?appids={app_id}&l=english"
-        try:
-            details_resp_english = await asyncio.to_thread(requests.get, details_url_english)
-            details_json_english = details_resp_english.json() if details_resp_english.status_code == 200 else {}
-        except (requests.RequestException, ValueError):
-            details_json_english = {}
-
-        english_payload = details_json_english.get(str(app_id)) if isinstance(details_json_english, dict) else None
-        if not english_payload or not english_payload.get("success"):
-            details_tags = data
-        else:
-            details_tags = english_payload.get("data") or data
-
-        return data, details_tags
-
-    async def _fetch_steam_reviews_percent(self, app_id: str) -> int | None:
-        reviews_url = f"https://store.steampowered.com/appreviews/{app_id}?json=1&filter=summary"
-        try:
-            reviews_resp = await asyncio.to_thread(requests.get, reviews_url)
-            reviews_json = reviews_resp.json()
-        except (requests.RequestException, ValueError):
-            return None
-
-        summary = reviews_json.get("query_summary", {}) if isinstance(reviews_json, dict) else {}
-        total_reviews = summary.get("total_reviews", 0)
-        positive_reviews = summary.get("total_positive", 0)
-
-        if total_reviews > 0:
-            return round((positive_reviews / total_reviews) * 100)
-        return None
-
-    async def _fetch_steam_poster(self, app_id: str) -> str | None:
+    async def _fetch_steam_reviews_and_poster(self, app_id: str) -> tuple[int, str | None]:
         payload = {
             "ids": [{"appid": app_id}],
             "context": {
+                "language": "russian",
                 "country_code": "US"
             },
             "data_request": {
-                "include_assets": True
+                "include_assets": True,
+                "include_reviews": True,
             }
         }
 
@@ -189,9 +163,11 @@ class ListItemMetadataParser:
             .get("library_capsule")
         )
         if not library_capsule:
-            return None
+            return 0, None
+        
+        reviews_percent = poster_json["response"]["store_items"][0]["reviews"]["summary_filtered"]["percent_positive"]
 
-        return f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{app_id}/{library_capsule}"
+        return reviews_percent, f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{app_id}/{library_capsule}"
 
     async def _build_modpack_metadata(self, source: ParsedSourceRef) -> ParsedListItemMetadata:
         slug = source.source_key.split(":", 1)[1]
@@ -223,6 +199,7 @@ class ListItemMetadataParser:
             description=description,
             tags=tags,
             images=images,
+            background_img=None,
             steam_reviews_percent=None,
             modpack_downloads=downloads,
             modpack_minecraft_version=minecraft_version,

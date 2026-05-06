@@ -19,6 +19,7 @@ class ListItemMetadataRepository:
         description: str,
         tags: list[str],
         images: list[str],
+        background_img: str | None,
         steam_reviews_percent: int | None,
         modpack_downloads: int | None,
         modpack_minecraft_version: str | None,
@@ -35,6 +36,7 @@ class ListItemMetadataRepository:
             metadata.description = description
             metadata.tags = tags
             metadata.images = images
+            metadata.background_img = background_img
             metadata.steam_reviews_percent = steam_reviews_percent
             metadata.modpack_downloads = modpack_downloads
             metadata.modpack_minecraft_version = modpack_minecraft_version
@@ -51,6 +53,7 @@ class ListItemMetadataRepository:
             description=description,
             tags=tags,
             images=images,
+            background_img=background_img,
             steam_reviews_percent=steam_reviews_percent,
             modpack_downloads=modpack_downloads,
             modpack_minecraft_version=modpack_minecraft_version,

@@ -66,6 +66,7 @@ class ListItemMetadataReparseQueue:
                         description=parsed.description,
                         tags=parsed.tags,
                         images=parsed.images,
+                        background_img=parsed.background_img,
                         steam_reviews_percent=parsed.steam_reviews_percent,
                         modpack_downloads=parsed.modpack_downloads,
                         modpack_minecraft_version=parsed.modpack_minecraft_version,
