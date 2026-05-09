@@ -355,7 +355,7 @@ export function ListItemCard({
   canDelete,
   canNotify = false,
   isNotifying = false,
-  showAddToMyList = true,
+  showActions = true,
   onVote,
   onOpenVotes,
   onNotify,
@@ -368,7 +368,7 @@ export function ListItemCard({
   canDelete: boolean;
   canNotify?: boolean;
   isNotifying?: boolean;
-  showAddToMyList?: boolean;
+  showActions?: boolean;
   onVote: (item: ListItem, voteType: ListItemVoteType) => Promise<void>;
   onOpenVotes: (item: ListItem) => Promise<void>;
   onNotify?: (item: ListItem) => Promise<void> | void;
@@ -489,31 +489,33 @@ export function ListItemCard({
               {description}
             </p>
           </div>
-
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button
-              variant={item.current_vote === "like" ? null : "outline"}
-              onClick={() => void onVote(item, "like")}
-              className={item.current_vote === "like" && "bg-green-600/80" || ""}
-            >
-              <ThumbsUp /> ({item.likes})
-            </Button>
-            <Button
-              variant={item.current_vote === "dislike" ? "destructive" : "outline"}
-              onClick={() => void onVote(item, "dislike")}
-            >
-              <ThumbsDown /> ({item.dislikes})
-            </Button>
-            <Button variant="outline" onClick={() => void onOpenVotes(item)}>
-              ?
-            </Button>
-
-            {isAuthenticated && showAddToMyList ? (
-              <Button variant="outline" className="ml-auto" onClick={() => onAddToMyList(item)}>
-                Добавить в другой список
+          
+          {!!showActions && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button
+                variant={item.current_vote === "like" ? null : "outline"}
+                onClick={() => void onVote(item, "like")}
+                className={item.current_vote === "like" && "bg-green-600/80" || ""}
+              >
+                <ThumbsUp /> ({item.likes})
               </Button>
-            ) : null}
-          </div>
+              <Button
+                variant={item.current_vote === "dislike" ? "destructive" : "outline"}
+                onClick={() => void onVote(item, "dislike")}
+              >
+                <ThumbsDown /> ({item.dislikes})
+              </Button>
+              <Button variant="outline" onClick={() => void onOpenVotes(item)}>
+                ?
+              </Button>
+
+              {!!isAuthenticated && (
+                <Button variant="outline" className="ml-auto" onClick={() => onAddToMyList(item)}>
+                  Добавить в другой список
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </Card>

@@ -22,6 +22,7 @@ import type {
   NotificationCollectionResponse,
   UserProfile,
 } from "@/types/api";
+import { ThumbsDown, ThumbsUp, Users } from "lucide-react";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 
@@ -310,13 +311,58 @@ export function NotificationsPage() {
                     {new Date(notification.updated_at).toLocaleString()}
                   </p>
                 </div>
-                <Button
-                  type="button"
-                  disabled={pendingReadIds.has(notification.id) || pendingVoteIds.has(notification.id)}
-                  onClick={() => void handleMarkAsRead(notification.id)}
-                >
-                  {pendingReadIds.has(notification.id) ? "Сохраняем..." : "Просмотрено"}
-                </Button>
+                {notification.notification_type === "item_bell" ? (
+                  <div className="bg-muted/60 flex items-center gap-1 rounded-lg p-2 border shadow shadow-[0_0_10px_1px_rgba(59,130,246,0.3)]">
+                    <Button
+                      size="sm"
+                      variant={notification.item.current_vote === "like" ? "default" : "outline"}
+                      className={notification.item.current_vote === "like" ? "bg-green-600/80" : ""}
+                      disabled={pendingVoteIds.has(notification.id)}
+                      onClick={() =>
+                        void handleVoteFromNotification(notification, notification.item, "like")
+                      }
+                    >
+                      <ThumbsUp /> ({notification.item.likes})
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={notification.item.current_vote === "dislike" ? "destructive" : "outline"}
+                      disabled={pendingVoteIds.has(notification.id)}
+                      onClick={() =>
+                        void handleVoteFromNotification(notification, notification.item, "dislike")
+                      }
+                    >
+                      <ThumbsDown /> ({notification.item.dislikes})
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={pendingVoteIds.has(notification.id)}
+                      onClick={() => void handleOpenVotes(notification.item)}
+                    >
+                      ?
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="bg-muted/60 flex items-center gap-1 rounded-lg p-2 border shadow shadow-[0_0_10px_1px_rgba(59,130,246,0.3)]">
+                    <Button
+                      size="sm"   
+                      disabled={pendingVoteIds.has(notification.id)}
+                      onClick={() => void handleOpenVotes(notification.item)}
+                    >
+                      Голоса
+                      <Users />
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        disabled={pendingReadIds.has(notification.id) || pendingVoteIds.has(notification.id)}
+                        onClick={() => void handleMarkAsRead(notification.id)}
+                    >
+                      Просмотрено
+                    </Button>
+                  </div>
+                )}
               </div>
 
               <ListItemCard
@@ -327,7 +373,7 @@ export function NotificationsPage() {
                 isAuthenticated={isAuthenticated}
                 canDelete={false}
                 canNotify={false}
-                showAddToMyList={false}
+                showActions={false}
                 onVote={(itemValue, voteType) =>
                   handleVoteFromNotification(notification, itemValue, voteType)
                 }
