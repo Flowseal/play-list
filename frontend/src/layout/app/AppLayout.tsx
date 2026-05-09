@@ -2,8 +2,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useStoreValue } from "@/hooks/useStoreValue";
+import { api } from "@/lib/api";
 import { getPublicProfilePath, PENDING_INVITE_REDIRECT_KEY, RoutePath } from "@/routes";
 import { rootStore } from "@/stores/root-store";
+import type { NotificationCollectionResponse } from "@/types/api";
 import {
   Bell,
   House,
@@ -27,8 +29,8 @@ type NavItem = {
 
 const navItems: NavItem[] = [
   { to: RoutePath.Home, label: "Главная", icon: House },
-  { to: RoutePath.Lists, label: "Списки", icon: ListChecks },
   { to: RoutePath.Notifications, label: "Уведомления", icon: Bell },
+  { to: RoutePath.Lists, label: "Списки", icon: ListChecks },
   { to: RoutePath.Friends, label: "Друзья", icon: Users },
 ];
 
@@ -57,6 +59,7 @@ export const AppLayout: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [isExpanded, setIsExpanded] = useState(false);
+  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
   const currentUser = useStoreValue(() => rootStore.sessionStore.user);
   const isAuthenticated = useStoreValue(() => rootStore.sessionStore.isAuthenticated);
   const selectedTheme = useStoreValue(() => rootStore.themeStore.mode);
@@ -64,6 +67,38 @@ export const AppLayout: React.FC = () => {
   useEffect(() => {
     void rootStore.sessionStore.refreshSession();
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setUnreadNotificationsCount(0);
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadUnreadNotifications = async () => {
+      try {
+        const response = await api.get<NotificationCollectionResponse>("/notifications");
+        if (!cancelled) {
+          setUnreadNotificationsCount(response.notifications.length);
+        }
+      } catch {
+        if (!cancelled) {
+          setUnreadNotificationsCount(0);
+        }
+      }
+    };
+
+    void loadUnreadNotifications();
+    const intervalId = window.setInterval(() => {
+      void loadUnreadNotifications();
+    }, 15_000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [isAuthenticated, location.pathname]);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -193,13 +228,18 @@ export const AppLayout: React.FC = () => {
                 >
                   <span
                     className={[
-                      "flex size-8 shrink-0 items-center justify-center transition-transform duration-300 ease-in-out",
+                      "relative flex size-8 shrink-0 items-center justify-center transition-transform duration-300 ease-in-out",
                       iconPositionClass,
                     ].join(
                       " "
                     )}
                   >
                     <item.icon />
+                    {item.to === RoutePath.Notifications && unreadNotificationsCount > 0 ? (
+                      <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold leading-none text-white">
+                        {unreadNotificationsCount > 99 ? "99+" : unreadNotificationsCount}
+                      </span>
+                    ) : null}
                   </span>
                   <span
                     className={[

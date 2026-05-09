@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStoreValue } from "@/hooks/useStoreValue";
 import { api } from "@/lib/api";
+import { getItemUpdatedTimestamp, getListLastViewedAtKey, toTimestamp } from "@/lib/list-timestamps";
 import { getListPath, PENDING_INVITE_REDIRECT_KEY, RoutePath } from "@/routes";
 import { rootStore } from "@/stores/root-store";
 import type {
@@ -40,44 +41,7 @@ import { Settings2 } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 
-const LIST_LAST_VIEWED_AT_KEY_PREFIX = "list-last-viewed-at:";
-const LIST_LAST_VIEWED_UPDATE_DELAY_MS = 10_000;
-
-const getListLastViewedAtKey = (listId: string): string =>
-  `${LIST_LAST_VIEWED_AT_KEY_PREFIX}${listId}`;
-
-const normalizeDateString = (value: string): string => {
-  const trimmed = value.trim().replace(" ", "T");
-  const match = trimmed.match(
-    /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/,
-  );
-
-  if (!match) {
-    return trimmed;
-  }
-
-  const base = match[1];
-  const fraction = match[2] ? match[2].slice(0, 4) : "";
-  const timezone = match[3] ?? "Z";
-  return `${base}${fraction}${timezone}`;
-};
-
-const toTimestamp = (value: string | null | undefined): number => {
-  if (!value) {
-    return 0;
-  }
-
-  const timestamp = Date.parse(normalizeDateString(value));
-  return Number.isNaN(timestamp) ? 0 : timestamp;
-};
-
-const getItemUpdatedTimestamp = (item: ListItem): number => {
-  const updatedTimestamp = toTimestamp(item.updated_at);
-  if (updatedTimestamp > 0) {
-    return updatedTimestamp;
-  }
-  return toTimestamp(item.created_at);
-};
+const LIST_LAST_VIEWED_UPDATE_DELAY_MS = 5_000;
 
 export function ListDetailsPage() {
   const { listId } = useParams();
@@ -203,19 +167,15 @@ export function ListDetailsPage() {
             return;
           }
         }
-
         const [loadedList, loadedItems] = await Promise.all([
           api.get<ListSummary>(`/lists/${listId}`),
           api.get<ListItemsResponse>(`/lists/${listId}/items`),
         ]);
-
         if (cancelled) {
           return;
         }
-
         setListInfo(loadedList);
         setItems(loadedItems.items);
-
         lastViewedTimeoutId = window.setTimeout(() => {
           if (cancelled) {
             return;
@@ -324,6 +284,7 @@ export function ListDetailsPage() {
       if (listInfo) {
         setListInfo({ ...listInfo, items_count: listInfo.items_count + 1 });
       }
+      localStorage.setItem(getListLastViewedAtKey(listId!), new Date(Date.now() + 3000).toISOString());
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Не удалось добавить элемент");
     } finally {
@@ -445,7 +406,7 @@ export function ListDetailsPage() {
 
     try {
       await api.post(`/lists/${selectedListId}/items`, { url: addTargetItem.url });
-      setAddTargetItem(null);
+      setAddTargetItem(null);      
     } catch (addError) {
       setError(addError instanceof Error ? addError.message : "Не удалось добавить в ваш список");
     } finally {

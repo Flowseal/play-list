@@ -1,9 +1,11 @@
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { api } from "@/lib/api";
+import { getItemUpdatedTimestamp, getListLastViewedAtKey, toTimestamp } from "@/lib/list-timestamps";
 import { getListPath, getPublicProfilePath } from "@/routes";
-import type { ListSummary } from "@/types/api";
-import type { ReactNode } from "react";
+import type { ListItemsResponse, ListSummary } from "@/types/api";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 type ListCardOwner = {
@@ -43,9 +45,61 @@ export function ListCard({
       : previewType === "modpack"
         ? "from-emerald-900 via-emerald-700 to-emerald-500"
         : "from-stone-900 via-stone-700 to-stone-500";
+  const [newItemsCount, setNewItemsCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    const rawLastViewedAt = localStorage.getItem(getListLastViewedAtKey(list.id));
+    if (!rawLastViewedAt) {
+      setNewItemsCount(null);
+      return;
+    }
+
+    const lastViewedAtTimestamp = toTimestamp(rawLastViewedAt);
+    if (lastViewedAtTimestamp <= 0) {
+      setNewItemsCount(null);
+      return;
+    }
+
+    const listUpdatedAtTimestamp = toTimestamp(list.updated_at);
+    if (listUpdatedAtTimestamp <= lastViewedAtTimestamp) {
+      setNewItemsCount(0);
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadNewItemsCount = async () => {
+      try {
+        const response = await api.get<ListItemsResponse>(`/lists/${list.id}/items`);
+        if (cancelled) {
+          return;
+        }
+
+        const count = response.items.filter(
+          (item) => getItemUpdatedTimestamp(item) > lastViewedAtTimestamp,
+        ).length;
+        setNewItemsCount(count);
+      } catch {
+        if (!cancelled) {
+          setNewItemsCount(0);
+        }
+      }
+    };
+
+    void loadNewItemsCount();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [list.id, list.updated_at]);
 
   return (
-    <Card className="flex h-[280px] w-[180px] gap-0 overflow-hidden py-0">
+    <Card className="relative flex h-[280px] w-[180px] gap-0 overflow-hidden py-0">
+      {newItemsCount !== null && newItemsCount > 0 ? (
+        <div className="pointer-events-none absolute top-3 right-2 z-20 flex min-w-6 aspect-square items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-semibold leading-none text-white">
+          {newItemsCount > 99 ? "99+" : newItemsCount}
+        </div>
+      ) : null}
       <Link to={getListPath(list.id)} className="group block overflow-hidden rounded-t-4xl">
         <div className="relative h-[128px] overflow-hidden rounded-t-4xl rounded-b-none">
           {list.preview_item_url ? (
