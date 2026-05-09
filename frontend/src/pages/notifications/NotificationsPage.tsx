@@ -274,7 +274,7 @@ export function NotificationsPage() {
     return (
       <AuthRequiredCard
         title="Раздел уведомлений доступен после авторизации"
-        description="Авторизуйтесь, чтобы видеть новые лайки и сигналы от других пользователей."
+        description="Авторизуйтесь, чтобы просматривать уведомления."
       />
     );
   }
@@ -283,7 +283,7 @@ export function NotificationsPage() {
     <section className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold md:text-3xl">Уведомления</h1>
-        <p className="text-muted-foreground">Новые реакции и сигналы по карточкам.</p>
+        <p className="text-muted-foreground">Новые лайки и уведомления по карточкам.</p>
       </div>
 
       {error ? <p className="text-destructive text-sm">{error}</p> : null}
