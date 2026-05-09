@@ -174,7 +174,9 @@ class NotificationService:
 
     async def _get_list_access_members(self, user_list: UserList) -> set[str]:
         members = await self.list_repository.list_members(str(user_list.id))
-        return {member.user_id for member in members}
+        recipients = {member.user_id for member in members}
+        recipients.add(user_list.owner_id)
+        return recipients
 
     async def _build_item_response(
         self,
