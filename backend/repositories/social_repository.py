@@ -22,3 +22,6 @@ class SocialRepository:
 
     async def get_following(self, follower_id: str) -> list[Follow]:
         return await Follow.find(Follow.follower_id == follower_id).to_list()
+
+    async def get_followers(self, followee_id: str) -> list[Follow]:
+        return await Follow.find(Follow.followee_id == followee_id).to_list()

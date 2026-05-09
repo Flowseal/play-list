@@ -5,6 +5,7 @@ from models.lists import (
     InviteCreateRequest,
     InviteLinkResponse,
     InviteLinksResponse,
+    ItemNotifyResponse,
     JoinInviteResponse,
     ListCollectionResponse,
     ListCreateRequest,
@@ -62,6 +63,15 @@ async def remove_vote_for_item(
     service: ListService = Depends(),
 ):
     return await service.remove_vote(item_id=item_id, current_user_id=current_user_id)
+
+
+@router.post("/lists/items/{item_id}/notify", response_model=ItemNotifyResponse)
+async def notify_item_users(
+    item_id: str,
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    return await service.notify_item(item_id=item_id, current_user_id=current_user_id)
 
 
 @router.get("/lists/items/{item_id}/votes", response_model=ItemVotesResponse)

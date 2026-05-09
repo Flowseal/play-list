@@ -152,6 +152,10 @@ class VoteRequest(BaseModel):
     vote_type: ListItemVoteType
 
 
+class ItemNotifyResponse(BaseModel):
+    sent_count: int
+
+
 class ListSummaryResponse(BaseModel):
     id: str
     name: str

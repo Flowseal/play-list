@@ -19,7 +19,7 @@ import type {
   ListSummary,
   UserProfile,
 } from "@/types/api";
-import { Copy, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
+import { Bell, Copy, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
@@ -353,8 +353,12 @@ export function ListItemCard({
   addedByLabel,
   isAuthenticated,
   canDelete,
+  canNotify = false,
+  isNotifying = false,
+  showAddToMyList = true,
   onVote,
   onOpenVotes,
+  onNotify,
   onAddToMyList,
   onDelete,
 }: {
@@ -362,8 +366,12 @@ export function ListItemCard({
   addedByLabel: string;
   isAuthenticated: boolean;
   canDelete: boolean;
+  canNotify?: boolean;
+  isNotifying?: boolean;
+  showAddToMyList?: boolean;
   onVote: (item: ListItem, voteType: ListItemVoteType) => Promise<void>;
   onOpenVotes: (item: ListItem) => Promise<void>;
+  onNotify?: (item: ListItem) => Promise<void> | void;
   onAddToMyList: (item: ListItem) => void;
   onDelete: (item: ListItem) => Promise<void>;
 }) {
@@ -381,21 +389,40 @@ export function ListItemCard({
 
   return (
     <Card className="relative h-[400px] w-full overflow-hidden gap-0 py-0">
-      {canDelete ? (
-        <Button
-          size="icon"
-          variant={isDeleteArmed ? "destructive" : "outline"}
-          className="absolute top-3 right-3 z-20"
-          onClick={() => {
-            if (!isDeleteArmed) {
-              setIsDeleteArmed(true);
-              return;
-            }
-            void onDelete(item);
-          }}
-        >
-          {isDeleteArmed ? <Trash2 /> : <X />}
-        </Button>
+      {canNotify || canDelete ? (
+        <div className="absolute top-3 right-3 z-20 flex items-center gap-2">
+          {canNotify ? (
+            <Button
+              size="icon"
+              variant="outline"
+              disabled={isNotifying}
+              onClick={() => {
+                if (!onNotify) {
+                  return;
+                }
+                void onNotify(item);
+              }}
+            >
+              <Bell />
+            </Button>
+          ) : null}
+
+          {canDelete ? (
+            <Button
+              size="icon"
+              variant={isDeleteArmed ? "destructive" : "outline"}
+              onClick={() => {
+                if (!isDeleteArmed) {
+                  setIsDeleteArmed(true);
+                  return;
+                }
+                void onDelete(item);
+              }}
+            >
+              {isDeleteArmed ? <Trash2 /> : <X />}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
 
       {backgroundImage ? (
@@ -481,7 +508,7 @@ export function ListItemCard({
               ?
             </Button>
 
-            {isAuthenticated ? (
+            {isAuthenticated && showAddToMyList ? (
               <Button variant="outline" className="ml-auto" onClick={() => onAddToMyList(item)}>
                 Добавить в другой список
               </Button>

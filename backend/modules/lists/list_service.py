@@ -8,6 +8,7 @@ from models.lists import (
     InviteCreateRequest,
     InviteLinkResponse,
     InviteLinksResponse,
+    ItemNotifyResponse,
     JoinInviteResponse,
     ListCollectionResponse,
     ListCreateRequest,
@@ -27,6 +28,7 @@ from models.lists import (
     VoteUserResponse,
     VoteRequest,
 )
+from modules.notifications.notification_service import NotificationService
 from repositories.auth_repository import AuthRepository
 from repositories.list_repository import ListRepository
 from .list_item_metadata_service import ListItemMetadataService
@@ -43,10 +45,12 @@ class ListService:
         list_repository: ListRepository = Depends(),
         auth_repository: AuthRepository = Depends(),
         metadata_service: ListItemMetadataService = Depends(),
+        notification_service: NotificationService = Depends(),
     ):
         self.list_repository = list_repository
         self.auth_repository = auth_repository
         self.metadata_service = metadata_service
+        self.notification_service = notification_service
 
     async def create_list(
         self,
@@ -399,12 +403,46 @@ class ListService:
         if not can_read:
             raise HTTPException(status_code=403, detail="List is not accessible")
 
+        existing_vote = await self.list_repository.get_item_vote(
+            item_id=str(item.id),
+            user_id=current_user_id,
+        )
+
         await self.list_repository.set_vote(
             item_id=str(item.id),
             user_id=current_user_id,
             vote_type=payload.vote_type,
         )
+
+        if payload.vote_type == ListItemVoteType.like and (
+            existing_vote is None or existing_vote.vote_type != ListItemVoteType.like
+        ):
+            await self.notification_service.notify_item_liked(
+                item=item,
+                user_list=user_list,
+                actor_user_id=current_user_id,
+            )
+
         return await self._build_item_response(item=item, current_user_id=current_user_id)
+
+    async def notify_item(self, item_id: str, current_user_id: str) -> ItemNotifyResponse:
+        item = await self._get_item_or_404(item_id)
+        user_list = await self._get_list_or_404(item.list_id)
+
+        can_read, can_add, _ = await self._get_list_permissions(
+            user_list=user_list,
+            user_id=current_user_id,
+        )
+        if not can_read or not can_add:
+            raise HTTPException(status_code=403, detail="No rights to notify users")
+
+        sent_count = await self.notification_service.notify_item_bell(
+            item=item,
+            user_list=user_list,
+            actor_user_id=current_user_id,
+        )
+
+        return ItemNotifyResponse(sent_count=sent_count)
 
     async def remove_vote(self, item_id: str, current_user_id: str) -> ListItemResponse:
         item = await self._get_item_or_404(item_id)

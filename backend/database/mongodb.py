@@ -3,6 +3,7 @@ from beanie import init_beanie
 
 from models.auth import AuthProvider, User
 from models.lists import ItemVote, ListInviteLink, ListItem, ListItemMetadata, ListMember, UserList
+from models.notifications import Notification
 from models.social import Follow
 from settings import settings
 
@@ -27,6 +28,7 @@ async def connect_to_mongo():
             ListInviteLink,
             ItemVote,
             Follow,
+            Notification,
         ],
     )
 

@@ -3,6 +3,7 @@ export const RoutePath = {
   Home: "/",
   Lists: "/lists",
   ListDetails: "/lists/:listId",
+  Notifications: "/notifications",
   Friends: "/friends",
   PublicProfile: "/profiles/:userId",
   Auth: "/auth",

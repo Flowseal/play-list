@@ -9,6 +9,7 @@ from database.mongodb import connect_to_mongo, close_mongo_connection
 from modules.auth import auth_controller
 from modules.lists import list_controller
 from modules.lists.list_item_metadata_reparse_queue import get_list_item_metadata_reparse_queue
+from modules.notifications import notification_controller
 from modules.social import social_controller
 from settings import settings
 
@@ -28,6 +29,7 @@ def get_application() -> FastAPI:
 
     application.include_router(auth_controller.router)
     application.include_router(list_controller.router)
+    application.include_router(notification_controller.router)
     application.include_router(social_controller.router)
 
     application.add_exception_handler(HTTPException, http_error_handler)

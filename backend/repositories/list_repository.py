@@ -185,6 +185,12 @@ class ListRepository:
         await vote.insert()
         return vote
 
+    async def get_item_vote(self, item_id: str, user_id: str) -> ItemVote | None:
+        return await ItemVote.find_one(
+            ItemVote.item_id == item_id,
+            ItemVote.user_id == user_id,
+        )
+
     async def remove_vote(self, item_id: str, user_id: str) -> bool:
         vote = await ItemVote.find_one(
             ItemVote.item_id == item_id,

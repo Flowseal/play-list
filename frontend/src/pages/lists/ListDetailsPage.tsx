@@ -131,6 +131,11 @@ export function ListDetailsPage() {
   const [isDeletingInviteId, setIsDeletingInviteId] = useState<string | null>(null);
   const [copiedInviteId, setCopiedInviteId] = useState<string | null>(null);
   const [lastViewedAtTimestamp, setLastViewedAtTimestamp] = useState<number | null>(null);
+  const [notifyingItemIds, setNotifyingItemIds] = useState<Set<string>>(new Set());
+  const [notifyToast, setNotifyToast] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
 
   const isOwnList = listInfo?.owner_id === currentUserId;
   const isListActionPending = useStoreValue(() =>
@@ -152,6 +157,20 @@ export function ListDetailsPage() {
   }, [lastViewedAtTimestamp, sortedItems]);
 
   const showSeenDivider = firstSeenItemIndex > 0;
+
+  useEffect(() => {
+    if (!notifyToast) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      setNotifyToast(null);
+    }, 2600);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [notifyToast]);
 
   useEffect(() => {
     if (!listId) {
@@ -350,6 +369,49 @@ export function ListDetailsPage() {
       );
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : "Не удалось удалить элемент");
+    }
+  };
+
+  const handleNotifyItem = async (item: ListItem) => {
+    if (!isAuthenticated) {
+      navigate(RoutePath.Auth);
+      return;
+    }
+
+    setNotifyingItemIds((current) => {
+      const next = new Set(current);
+      next.add(item.id);
+      return next;
+    });
+
+    try {
+      const response = await api.post<{ sent_count: number }>(`/lists/items/${item.id}/notify`);
+      if (response.sent_count > 0) {
+        setNotifyToast({
+          type: "success",
+          message: `Уведомления отправлены: ${response.sent_count}`,
+        });
+      } else {
+        setNotifyToast({
+          type: "success",
+          message: "Новых получателей не найдено",
+        });
+      }
+    } catch (notifyError) {
+      const message = notifyError instanceof Error
+        ? notifyError.message
+        : "Не удалось отправить уведомления";
+      setError(message);
+      setNotifyToast({
+        type: "error",
+        message,
+      });
+    } finally {
+      setNotifyingItemIds((current) => {
+        const next = new Set(current);
+        next.delete(item.id);
+        return next;
+      });
     }
   };
 
@@ -773,6 +835,8 @@ export function ListDetailsPage() {
                       ? `@${addedByUsernames[item.added_by_user_id]}`
                       : item.added_by_user_id}
                     isAuthenticated={isAuthenticated}
+                    canNotify={Boolean(isAuthenticated && listInfo?.can_add)}
+                    isNotifying={notifyingItemIds.has(item.id)}
                     canDelete={Boolean(
                       isAuthenticated
                       && currentUserId
@@ -780,12 +844,26 @@ export function ListDetailsPage() {
                     )}
                     onVote={handleVote}
                     onOpenVotes={openVotes}
+                    onNotify={handleNotifyItem}
                     onAddToMyList={openAddToMyList}
                     onDelete={handleDeleteItem}
                   />
                 </Fragment>
               ))
             : null}
+
+          {notifyToast ? (
+            <div
+              className={[
+                "fixed right-4 bottom-4 z-50 rounded-xl border px-4 py-2 text-sm shadow-lg",
+                notifyToast.type === "success"
+                  ? "border-emerald-500/40 bg-emerald-600/90 text-emerald-50"
+                  : "border-red-500/40 bg-red-600/90 text-red-50",
+              ].join(" ")}
+            >
+              {notifyToast.message}
+            </div>
+          ) : null}
         </>
       ) : (
         <Card>

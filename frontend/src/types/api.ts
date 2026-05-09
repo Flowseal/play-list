@@ -132,3 +132,21 @@ export type ItemVotesResponse = {
   likes: VoteUser[];
   dislikes: VoteUser[];
 };
+
+export type NotificationType = "item_like" | "item_bell";
+
+export type Notification = {
+  id: string;
+  list_id: string;
+  item_id: string;
+  notification_type: NotificationType;
+  actors: VoteUser[];
+  item: ListItem;
+  is_read: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type NotificationCollectionResponse = {
+  notifications: Notification[];
+};

@@ -5,6 +5,7 @@ import { useStoreValue } from "@/hooks/useStoreValue";
 import { getPublicProfilePath, PENDING_INVITE_REDIRECT_KEY, RoutePath } from "@/routes";
 import { rootStore } from "@/stores/root-store";
 import {
+  Bell,
   House,
   ListChecks,
   LogIn,
@@ -27,6 +28,7 @@ type NavItem = {
 const navItems: NavItem[] = [
   { to: RoutePath.Home, label: "Главная", icon: House },
   { to: RoutePath.Lists, label: "Списки", icon: ListChecks },
+  { to: RoutePath.Notifications, label: "Уведомления", icon: Bell },
   { to: RoutePath.Friends, label: "Друзья", icon: Users },
 ];
 

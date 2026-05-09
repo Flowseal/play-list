@@ -6,6 +6,7 @@ import { RoutePath } from '@/routes'
 import { HomePage } from "@/pages/home/HomePage";
 import { ListsPage } from "@/pages/lists/ListsPage.tsx";
 import { ListDetailsPage } from "@/pages/lists/ListDetailsPage.tsx";
+import { NotificationsPage } from "@/pages/notifications/NotificationsPage";
 import { FriendsPage } from "@/pages/friends/FriendsPage";
 import { PublicProfilePage } from "@/pages/profile/PublicProfilePage.tsx";
 import { AuthPage } from "@/pages/auth/AuthPage";
@@ -19,6 +20,7 @@ function App() {
         { index: true, Component: HomePage },
         { path: RoutePath.Lists, Component: ListsPage },
         { path: RoutePath.ListDetails, Component: ListDetailsPage },
+        { path: RoutePath.Notifications, Component: NotificationsPage },
         { path: RoutePath.Friends, Component: FriendsPage },
         { path: RoutePath.PublicProfile, Component: PublicProfilePage },
         { path: RoutePath.Auth, Component: AuthPage },
