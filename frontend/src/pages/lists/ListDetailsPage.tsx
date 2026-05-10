@@ -843,7 +843,7 @@ export function ListDetailsPage() {
 
       <AddToMyListModal
         isOpen={addTargetItem !== null}
-        title={addTargetItem?.url ?? ""}
+        title={addTargetItem?.metadata?.name ?? ""}
         lists={[...myLists.filter((list) => list.id !== listId)]}
         selectedListId={selectedListId}
         isSubmitting={isAddingToList}
