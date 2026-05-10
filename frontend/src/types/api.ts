@@ -133,6 +133,22 @@ export type ItemVotesResponse = {
   dislikes: VoteUser[];
 };
 
+export type ItemNotifyMode = "all" | "selected";
+
+export type ItemNotifyRequest = {
+  mode: ItemNotifyMode;
+  recipient_user_ids?: string[];
+};
+
+export type ItemNotifyResponse = {
+  sent_count: number;
+};
+
+export type ItemNotifyCandidatesResponse = {
+  suggested_users: VoteUser[];
+  users: VoteUser[];
+};
+
 export type NotificationType = "item_like" | "item_bell";
 
 export type Notification = {

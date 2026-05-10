@@ -1,6 +1,6 @@
 from enum import Enum
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Literal, Optional
 
 from beanie import Document
 from pydantic import BaseModel, Field, field_validator
@@ -152,6 +152,11 @@ class VoteRequest(BaseModel):
     vote_type: ListItemVoteType
 
 
+class ItemNotifyRequest(BaseModel):
+    mode: Literal["all", "selected"] = "all"
+    recipient_user_ids: list[str] = Field(default_factory=list)
+
+
 class ItemNotifyResponse(BaseModel):
     sent_count: int
 
@@ -244,6 +249,11 @@ class VoteUserResponse(BaseModel):
 class ItemVotesResponse(BaseModel):
     likes: list[VoteUserResponse]
     dislikes: list[VoteUserResponse]
+
+
+class ItemNotifyCandidatesResponse(BaseModel):
+    suggested_users: list[VoteUserResponse]
+    users: list[VoteUserResponse]
 
 
 class InviteLinkResponse(BaseModel):

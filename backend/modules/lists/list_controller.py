@@ -5,6 +5,8 @@ from models.lists import (
     InviteCreateRequest,
     InviteLinkResponse,
     InviteLinksResponse,
+    ItemNotifyCandidatesResponse,
+    ItemNotifyRequest,
     ItemNotifyResponse,
     JoinInviteResponse,
     ListCollectionResponse,
@@ -46,6 +48,7 @@ async def join_list_by_invite(
 async def vote_for_item(
     item_id: str,
     payload: VoteRequest,
+    notification_id: str | None = None,
     current_user_id: str = Depends(AuthMiddleware()),
     service: ListService = Depends(),
 ):
@@ -53,34 +56,64 @@ async def vote_for_item(
         item_id=item_id,
         current_user_id=current_user_id,
         payload=payload,
+        notification_id=notification_id,
     )
 
 
 @router.delete("/lists/items/{item_id}/vote", response_model=ListItemResponse)
 async def remove_vote_for_item(
     item_id: str,
+    notification_id: str | None = None,
     current_user_id: str = Depends(AuthMiddleware()),
     service: ListService = Depends(),
 ):
-    return await service.remove_vote(item_id=item_id, current_user_id=current_user_id)
+    return await service.remove_vote(
+        item_id=item_id,
+        current_user_id=current_user_id,
+        notification_id=notification_id,
+    )
 
 
 @router.post("/lists/items/{item_id}/notify", response_model=ItemNotifyResponse)
 async def notify_item_users(
     item_id: str,
+    payload: ItemNotifyRequest,
     current_user_id: str = Depends(AuthMiddleware()),
     service: ListService = Depends(),
 ):
-    return await service.notify_item(item_id=item_id, current_user_id=current_user_id)
+    return await service.notify_item(
+        item_id=item_id,
+        current_user_id=current_user_id,
+        payload=payload,
+    )
+
+
+@router.get("/lists/items/{item_id}/notify/candidates", response_model=ItemNotifyCandidatesResponse)
+async def get_notify_candidates(
+    item_id: str,
+    q: str = "",
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    return await service.get_notify_candidates(
+        item_id=item_id,
+        current_user_id=current_user_id,
+        query=q,
+    )
 
 
 @router.get("/lists/items/{item_id}/votes", response_model=ItemVotesResponse)
 async def get_item_votes(
     item_id: str,
+    notification_id: str | None = None,
     current_user_id: str | None = Depends(OptionalAuthMiddleware()),
     service: ListService = Depends(),
 ):
-    return await service.get_item_votes(item_id=item_id, current_user_id=current_user_id)
+    return await service.get_item_votes(
+        item_id=item_id,
+        current_user_id=current_user_id,
+        notification_id=notification_id,
+    )
 
 
 @router.post("/lists", response_model=ListSummaryResponse)

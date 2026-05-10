@@ -16,6 +16,9 @@ import { getListPath, PENDING_INVITE_REDIRECT_KEY, RoutePath } from "@/routes";
 import { rootStore } from "@/stores/root-store";
 import type {
   FollowingListResponse,
+  ItemNotifyCandidatesResponse,
+  ItemNotifyRequest,
+  ItemNotifyResponse,
   InviteLink,
   InviteLinksResponse,
   ItemVotesResponse,
@@ -27,6 +30,7 @@ import type {
   ListItemVoteType,
   ListSummary,
   UserProfile,
+  VoteUser,
 } from "@/types/api";
 import {
   AccessSettingsModal,
@@ -34,6 +38,7 @@ import {
   buildMemberDrafts,
   InviteAuthRequiredModal,
   ListItemCard,
+  NotifyRecipientsModal,
   type MemberDraft,
   VotersModal,
 } from "@/pages/lists/list-details/ListDetailsPageParts";
@@ -96,6 +101,14 @@ export function ListDetailsPage() {
   const [copiedInviteId, setCopiedInviteId] = useState<string | null>(null);
   const [lastViewedAtTimestamp, setLastViewedAtTimestamp] = useState<number | null>(null);
   const [notifyingItemIds, setNotifyingItemIds] = useState<Set<string>>(new Set());
+  const [isNotifyRecipientsModalOpen, setIsNotifyRecipientsModalOpen] = useState(false);
+  const [notifyTargetItem, setNotifyTargetItem] = useState<ListItem | null>(null);
+  const [notifyRecipientsQuery, setNotifyRecipientsQuery] = useState("");
+  const [notifySuggestedUsers, setNotifySuggestedUsers] = useState<VoteUser[]>([]);
+  const [notifySearchUsers, setNotifySearchUsers] = useState<VoteUser[]>([]);
+  const [selectedNotifyUsers, setSelectedNotifyUsers] = useState<VoteUser[]>([]);
+  const [isSearchingNotifyUsers, setIsSearchingNotifyUsers] = useState(false);
+  const [isSubmittingSelectedNotify, setIsSubmittingSelectedNotify] = useState(false);
   const [notifyToast, setNotifyToast] = useState<{
     type: "success" | "error";
     message: string;
@@ -122,6 +135,15 @@ export function ListDetailsPage() {
 
   const showSeenDivider = firstSeenItemIndex > 0;
 
+  const loadNotifyCandidates = async (itemId: string, query: string) => {
+    const response = await api.get<ItemNotifyCandidatesResponse>(
+      `/lists/items/${itemId}/notify/candidates?q=${encodeURIComponent(query)}`,
+    );
+
+    setNotifySuggestedUsers(response.suggested_users);
+    setNotifySearchUsers(response.users);
+  };
+
   useEffect(() => {
     if (!notifyToast) {
       return;
@@ -135,6 +157,32 @@ export function ListDetailsPage() {
       window.clearTimeout(timeoutId);
     };
   }, [notifyToast]);
+
+  useEffect(() => {
+    if (!isNotifyRecipientsModalOpen || !notifyTargetItem) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(async () => {
+      setIsSearchingNotifyUsers(true);
+
+      try {
+        await loadNotifyCandidates(notifyTargetItem.id, notifyRecipientsQuery.trim());
+      } catch (searchError) {
+        setError(
+          searchError instanceof Error
+            ? searchError.message
+            : "Не удалось загрузить список пользователей",
+        );
+      } finally {
+        setIsSearchingNotifyUsers(false);
+      }
+    }, 300);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [isNotifyRecipientsModalOpen, notifyRecipientsQuery, notifyTargetItem]);
 
   useEffect(() => {
     if (!listId) {
@@ -333,7 +381,7 @@ export function ListDetailsPage() {
     }
   };
 
-  const handleNotifyItem = async (item: ListItem) => {
+  const sendNotifyForItem = async (item: ListItem, payload: ItemNotifyRequest) => {
     if (!isAuthenticated) {
       navigate(RoutePath.Auth);
       return;
@@ -346,7 +394,7 @@ export function ListDetailsPage() {
     });
 
     try {
-      const response = await api.post<{ sent_count: number }>(`/lists/items/${item.id}/notify`);
+      const response = await api.post<ItemNotifyResponse>(`/lists/items/${item.id}/notify`, payload);
       if (response.sent_count > 0) {
         setNotifyToast({
           type: "success",
@@ -373,6 +421,68 @@ export function ListDetailsPage() {
         next.delete(item.id);
         return next;
       });
+    }
+  };
+
+  const handleNotifyAll = async (item: ListItem) => {
+    await sendNotifyForItem(item, { mode: "all" });
+  };
+
+  const handleOpenNotifyRecipientsModal = async (item: ListItem) => {
+    setNotifyTargetItem(item);
+    setNotifyRecipientsQuery("");
+    setSelectedNotifyUsers([]);
+    setIsNotifyRecipientsModalOpen(true);
+    setIsSearchingNotifyUsers(true);
+
+    try {
+      await loadNotifyCandidates(item.id, "");
+    } catch (loadError) {
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : "Не удалось загрузить список пользователей",
+      );
+    } finally {
+      setIsSearchingNotifyUsers(false);
+    }
+  };
+
+  const handleToggleNotifyUser = (user: VoteUser) => {
+    setSelectedNotifyUsers((current) => {
+      const alreadySelected = current.some((selected) => selected.id === user.id);
+      if (alreadySelected) {
+        return current.filter((selected) => selected.id !== user.id);
+      }
+      return [...current, user];
+    });
+  };
+
+  const handleRemoveSelectedNotifyUser = (userId: string) => {
+    setSelectedNotifyUsers((current) =>
+      current.filter((selected) => selected.id !== userId),
+    );
+  };
+
+  const handleSendSelectedNotify = async () => {
+    if (!notifyTargetItem || selectedNotifyUsers.length === 0) {
+      return;
+    }
+
+    setIsSubmittingSelectedNotify(true);
+
+    try {
+      await sendNotifyForItem(notifyTargetItem, {
+        mode: "selected",
+        recipient_user_ids: selectedNotifyUsers.map((user) => user.id),
+      });
+      setIsNotifyRecipientsModalOpen(false);
+      setNotifyTargetItem(null);
+      setSelectedNotifyUsers([]);
+      setNotifySearchUsers([]);
+      setNotifySuggestedUsers([]);
+    } finally {
+      setIsSubmittingSelectedNotify(false);
     }
   };
 
@@ -805,7 +915,8 @@ export function ListDetailsPage() {
                     )}
                     onVote={handleVote}
                     onOpenVotes={openVotes}
-                    onNotify={handleNotifyItem}
+                    onNotifyAll={handleNotifyAll}
+                    onOpenNotifySelect={handleOpenNotifyRecipientsModal}
                     onAddToMyList={openAddToMyList}
                     onDelete={handleDeleteItem}
                   />
@@ -850,6 +961,24 @@ export function ListDetailsPage() {
         onSelect={setSelectedListId}
         onSubmit={() => void handleAddToMyList()}
         onClose={() => setAddTargetItem(null)}
+      />
+
+      <NotifyRecipientsModal
+        isOpen={isNotifyRecipientsModalOpen}
+        query={notifyRecipientsQuery}
+        isSearching={isSearchingNotifyUsers}
+        suggestedUsers={notifySuggestedUsers}
+        searchUsers={notifySearchUsers}
+        selectedUsers={selectedNotifyUsers}
+        isSubmitting={isSubmittingSelectedNotify}
+        onQueryChange={setNotifyRecipientsQuery}
+        onToggleUser={handleToggleNotifyUser}
+        onRemoveSelected={handleRemoveSelectedNotifyUser}
+        onSubmit={handleSendSelectedNotify}
+        onClose={() => {
+          setIsNotifyRecipientsModalOpen(false);
+          setNotifyTargetItem(null);
+        }}
       />
 
       {isRenameModalOpen && listInfo ? (

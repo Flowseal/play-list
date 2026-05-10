@@ -190,13 +190,16 @@ export function NotificationsPage() {
     };
   }, [isAuthenticated]);
 
-  const handleOpenVotes = async (item: ListItem) => {
+  const handleOpenVotes = async (item: ListItem, notificationId?: string) => {
     setVotesModalItemId(item.id);
     setVotes(null);
     setIsVotesLoading(true);
 
     try {
-      const loadedVotes = await api.get<ItemVotesResponse>(`/lists/items/${item.id}/votes`);
+      const path = notificationId
+        ? `/lists/items/${item.id}/votes?notification_id=${encodeURIComponent(notificationId)}`
+        : `/lists/items/${item.id}/votes`;
+      const loadedVotes = await api.get<ItemVotesResponse>(path);
       setVotes(loadedVotes);
     } catch (votesError) {
       setError(votesError instanceof Error ? votesError.message : "Не удалось загрузить голоса");
@@ -245,10 +248,14 @@ export function NotificationsPage() {
     });
 
     try {
+      const votePath = notification.id
+        ? `/lists/items/${item.id}/vote?notification_id=${encodeURIComponent(notification.id)}`
+        : `/lists/items/${item.id}/vote`;
+
       if (item.current_vote === voteType) {
-        await api.delete<ListItem>(`/lists/items/${item.id}/vote`);
+        await api.delete<ListItem>(votePath);
       } else {
-        await api.post<ListItem>(`/lists/items/${item.id}/vote`, { vote_type: voteType });
+        await api.post<ListItem>(votePath, { vote_type: voteType });
       }
 
       await api.post(`/notifications/${notification.id}/read`);
@@ -338,7 +345,7 @@ export function NotificationsPage() {
                       size="sm"
                       variant="outline"
                       disabled={pendingVoteIds.has(notification.id)}
-                      onClick={() => void handleOpenVotes(notification.item)}
+                      onClick={() => void handleOpenVotes(notification.item, notification.id)}
                     >
                       ?
                     </Button>
@@ -348,7 +355,7 @@ export function NotificationsPage() {
                     <Button
                       size="sm"   
                       disabled={pendingVoteIds.has(notification.id)}
-                      onClick={() => void handleOpenVotes(notification.item)}
+                      onClick={() => void handleOpenVotes(notification.item, notification.id)}
                     >
                       Голоса
                       <Users />

@@ -131,12 +131,21 @@ class NotificationService:
                 actor_user_ids=[actor_user_id],
             )
 
-    async def notify_item_bell(self, item: ListItem, user_list: UserList, actor_user_id: str) -> int:
-        recipients = await self._get_list_access_members(user_list)
+    async def notify_item_bell(
+        self,
+        item: ListItem,
+        user_list: UserList,
+        actor_user_id: str,
+        recipient_user_ids: set[str] | None = None,
+    ) -> int:
+        if recipient_user_ids is None:
+            recipients = await self._get_list_access_members(user_list)
 
-        if user_list.is_public:
-            followers = await self.social_repository.get_followers(user_list.owner_id)
-            recipients.update({follow.follower_id for follow in followers})
+            if user_list.is_public:
+                followers = await self.social_repository.get_followers(user_list.owner_id)
+                recipients.update({follow.follower_id for follow in followers})
+        else:
+            recipients = set(recipient_user_ids)
 
         votes = await self.list_repository.get_votes_for_items([str(item.id)])
         voted_user_ids = {vote.user_id for vote in votes}

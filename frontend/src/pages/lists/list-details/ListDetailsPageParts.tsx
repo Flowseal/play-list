@@ -18,6 +18,7 @@ import type {
   ListMember,
   ListSummary,
   UserProfile,
+  VoteUser,
 } from "@/types/api";
 import { Bell, Copy, ThumbsDown, ThumbsUp, Trash2, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -267,6 +268,139 @@ export function InviteAuthRequiredModal({
   );
 }
 
+export function NotifyRecipientsModal({
+  isOpen,
+  query,
+  isSearching,
+  suggestedUsers,
+  searchUsers,
+  selectedUsers,
+  isSubmitting,
+  onQueryChange,
+  onToggleUser,
+  onRemoveSelected,
+  onSubmit,
+  onClose,
+}: {
+  isOpen: boolean;
+  query: string;
+  isSearching: boolean;
+  suggestedUsers: VoteUser[];
+  searchUsers: VoteUser[];
+  selectedUsers: VoteUser[];
+  isSubmitting: boolean;
+  onQueryChange: (value: string) => void;
+  onToggleUser: (user: VoteUser) => void;
+  onRemoveSelected: (userId: string) => void;
+  onSubmit: () => Promise<void> | void;
+  onClose: () => void;
+}) {
+  if (!isOpen) {
+    return null;
+  }
+
+  const selectedIds = new Set(selectedUsers.map((user) => user.id));
+
+  return (
+    <div className="bg-background/80 fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+      <Card className="w-full max-w-2xl">
+        <CardHeader>
+          <CardTitle>Кому отправить уведомление</CardTitle>
+          <CardDescription>
+            Выберите конкретных пользователей для рассылки.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <p className="text-muted-foreground text-sm">Предложенные</p>
+            {suggestedUsers.length === 0 ? (
+              <p className="text-muted-foreground text-sm">Нет доступных пользователей.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {suggestedUsers.map((user) => (
+                  <Button
+                    key={user.id}
+                    size="sm"
+                    variant={selectedIds.has(user.id) ? "default" : "outline"}
+                    onClick={() => onToggleUser(user)}
+                  >
+                    @{user.username}
+                  </Button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <Input
+            value={query}
+            onChange={(event) => onQueryChange(event.target.value)}
+            placeholder="Поиск пользователей"
+          />
+
+          <div className="space-y-2">
+            <p className="text-muted-foreground text-sm">Результаты поиска</p>
+            {isSearching ? (
+              <Skeleton className="h-10 w-full" />
+            ) : searchUsers.length === 0 ? (
+              <p className="text-muted-foreground text-sm">Совпадений нет.</p>
+            ) : (
+              <div className="grid gap-2">
+                {searchUsers.map((user) => (
+                  <div
+                    key={user.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2"
+                  >
+                    <p className="text-sm">@{user.username}</p>
+                    <Button
+                      size="sm"
+                      variant={selectedIds.has(user.id) ? "default" : "outline"}
+                      onClick={() => onToggleUser(user)}
+                    >
+                      {selectedIds.has(user.id) ? "Выбран" : "Выбрать"}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-muted-foreground text-sm">Выбраны</p>
+            {selectedUsers.length === 0 ? (
+              <p className="text-muted-foreground text-sm">Пока никто не выбран.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {selectedUsers.map((user) => (
+                  <Badge key={user.id} variant="secondary" className="gap-1">
+                    @{user.username}
+                    <button
+                      type="button"
+                      className="cursor-pointer"
+                      onClick={() => onRemoveSelected(user.id)}
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </Badge>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onClose}>Отмена</Button>
+            <Button
+              disabled={selectedUsers.length === 0 || isSubmitting}
+              onClick={() => void onSubmit()}
+            >
+              {isSubmitting ? "Отправляем..." : "Отправить"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 function SourcePreview({
   type,
   images,
@@ -358,7 +492,8 @@ export function ListItemCard({
   showActions = true,
   onVote,
   onOpenVotes,
-  onNotify,
+  onNotifyAll,
+  onOpenNotifySelect,
   onAddToMyList,
   onDelete,
 }: {
@@ -371,12 +506,14 @@ export function ListItemCard({
   showActions?: boolean;
   onVote: (item: ListItem, voteType: ListItemVoteType) => Promise<void>;
   onOpenVotes: (item: ListItem) => Promise<void>;
-  onNotify?: (item: ListItem) => Promise<void> | void;
+  onNotifyAll?: (item: ListItem) => Promise<void> | void;
+  onOpenNotifySelect?: (item: ListItem) => void;
   onAddToMyList: (item: ListItem) => void;
   onDelete: (item: ListItem) => Promise<void>;
 }) {
   const [isPreviewHover, setIsPreviewHover] = useState(false);
   const [isDeleteArmed, setIsDeleteArmed] = useState(false);
+  const [isNotifyMenuOpen, setIsNotifyMenuOpen] = useState(false);
   const name = item.metadata?.name ?? "...";
   const resolvedType = item.metadata?.source_type ?? resolveItemType(item.url);
   const tags = item.metadata?.tags.length ? item.metadata.tags : ["Unknown"];
@@ -392,19 +529,47 @@ export function ListItemCard({
       {canNotify || canDelete ? (
         <div className="absolute top-3 right-3 z-20 flex items-center gap-2">
           {canNotify ? (
-            <Button
-              size="icon"
-              variant="outline"
-              disabled={isNotifying}
-              onClick={() => {
-                if (!onNotify) {
-                  return;
-                }
-                void onNotify(item);
-              }}
-            >
-              <Bell />
-            </Button>
+            <div className="relative">
+              <Button
+                size="icon"
+                variant="outline"
+                disabled={isNotifying}
+                onClick={() => setIsNotifyMenuOpen((current) => !current)}
+              >
+                <Bell />
+              </Button>
+
+              {isNotifyMenuOpen ? (
+                <div className="bg-card absolute top-full right-0 mt-1 grid min-w-44 gap-1 rounded-lg border p-1 shadow-lg">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="justify-start"
+                    disabled={isNotifying}
+                    onClick={() => {
+                      setIsNotifyMenuOpen(false);
+                      if (onNotifyAll) {
+                        void onNotifyAll(item);
+                      }
+                    }}
+                  >
+                    Всем
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="justify-start"
+                    disabled={isNotifying}
+                    onClick={() => {
+                      setIsNotifyMenuOpen(false);
+                      onOpenNotifySelect?.(item);
+                    }}
+                  >
+                    Выбрать...
+                  </Button>
+                </div>
+              ) : null}
+            </div>
           ) : null}
 
           {canDelete ? (
