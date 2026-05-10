@@ -432,20 +432,9 @@ export function ListDetailsPage() {
     setNotifyTargetItem(item);
     setNotifyRecipientsQuery("");
     setSelectedNotifyUsers([]);
+    setNotifySearchUsers([]);
+    setNotifySuggestedUsers([]);
     setIsNotifyRecipientsModalOpen(true);
-    setIsSearchingNotifyUsers(true);
-
-    try {
-      await loadNotifyCandidates(item.id, "");
-    } catch (loadError) {
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : "Не удалось загрузить список пользователей",
-      );
-    } finally {
-      setIsSearchingNotifyUsers(false);
-    }
   };
 
   const handleToggleNotifyUser = (user: VoteUser) => {
