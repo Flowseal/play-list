@@ -19,7 +19,7 @@ import type {
   ListSummary,
   UserProfile,
 } from "@/types/api";
-import { Bell, Copy, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
+import { Bell, Copy, ThumbsDown, ThumbsUp, Trash2, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
@@ -506,7 +506,8 @@ export function ListItemCard({
                 <ThumbsDown /> ({item.dislikes})
               </Button>
               <Button variant="outline" onClick={() => void onOpenVotes(item)}>
-                ?
+                Голоса
+                <Users />
               </Button>
 
               {!!isAuthenticated && (
