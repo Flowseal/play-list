@@ -42,11 +42,69 @@ import {
   type MemberDraft,
   VotersModal,
 } from "@/pages/lists/list-details/ListDetailsPageParts";
-import { Settings2 } from "lucide-react";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { ChevronDown, ChevronUp, Settings2 } from "lucide-react";
+import { Fragment, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 
 const LIST_LAST_VIEWED_UPDATE_DELAY_MS = 5_000;
+const PLAYER_TAG_KEYWORDS = ["игрок", "кооп", "ммо", "player", "coop", "mmo", "pvp", "pve"];
+
+type SortMode = "date_added" | "likes" | "rating";
+type SourceType = "steam" | "modpack" | "other";
+type TagMatchMode = "or" | "and";
+
+const SOURCE_TYPE_LABELS: Record<SourceType, string> = {
+  steam: "Steam",
+  modpack: "Modpack",
+  other: "Other",
+};
+
+const inferSourceType = (item: ListItem): SourceType => {
+  if (item.metadata?.source_type) {
+    return item.metadata.source_type;
+  }
+
+  if (item.url.startsWith("https://store.steampowered.com/app/")) {
+    return "steam";
+  }
+  if (item.url.startsWith("https://www.curseforge.com/minecraft/modpacks/")) {
+    return "modpack";
+  }
+  return "other";
+};
+
+const normalizeTag = (tag: string) => tag.trim().toLowerCase();
+
+const isPlayerRelatedTag = (tag: string): boolean => {
+  const normalized = normalizeTag(tag);
+  return PLAYER_TAG_KEYWORDS.some((keyword) => normalized.includes(keyword));
+};
+
+const getItemRating = (item: ListItem): number => {
+  const sourceType = inferSourceType(item);
+  if (sourceType === "steam") {
+    return item.metadata?.steam_reviews_percent ?? 0;
+  }
+  if (sourceType === "modpack") {
+    return item.metadata?.modpack_downloads ?? 0;
+  }
+  return 0;
+};
+
+const matchesCategoryTags = (
+  itemTags: string[],
+  selectedTags: string[],
+  mode: TagMatchMode,
+): boolean => {
+  if (selectedTags.length === 0) {
+    return true;
+  }
+
+  const normalizedItemTags = new Set(itemTags.map(normalizeTag));
+  const checks = selectedTags.map((selectedTag) => normalizedItemTags.has(normalizeTag(selectedTag)));
+
+  return mode === "and" ? checks.every(Boolean) : checks.some(Boolean);
+};
 
 export function ListDetailsPage() {
   const { listId } = useParams();
@@ -113,6 +171,13 @@ export function ListDetailsPage() {
     type: "success" | "error";
     message: string;
   } | null>(null);
+  const [sortMode, setSortMode] = useState<SortMode>("date_added");
+  const [selectedSourceType, setSelectedSourceType] = useState<SourceType | null>(null);
+  const [selectedPlayerTags, setSelectedPlayerTags] = useState<string[]>([]);
+  const [selectedGenreTags, setSelectedGenreTags] = useState<string[]>([]);
+  const [playerTagMode, setPlayerTagMode] = useState<TagMatchMode>("or");
+  const [genreTagMode, setGenreTagMode] = useState<TagMatchMode>("or");
+  const [isFiltersExpanded, setIsFiltersExpanded] = useState(false);
 
   const isOwnList = listInfo?.owner_id === currentUserId;
   const isListActionPending = useStoreValue(() =>
@@ -120,10 +185,84 @@ export function ListDetailsPage() {
   );
   const inviteToken = searchParams.get("invite")?.trim() ?? "";
 
-  const sortedItems = useMemo(
-    () => [...items].sort((left, right) => getItemUpdatedTimestamp(right) - getItemUpdatedTimestamp(left)),
-    [items],
-  );
+  const sourceTypeOptions = useMemo(() => {
+    const options = Array.from(new Set(items.map(inferSourceType)));
+    return options.sort((left, right) => SOURCE_TYPE_LABELS[left].localeCompare(SOURCE_TYPE_LABELS[right], "ru"));
+  }, [items]);
+
+  const effectiveSourceType = useMemo(() => {
+    if (sourceTypeOptions.length === 1) {
+      return sourceTypeOptions[0];
+    }
+    return selectedSourceType;
+  }, [selectedSourceType, sourceTypeOptions]);
+
+  const sourceFilteredItems = useMemo(() => {
+    if (!effectiveSourceType) {
+      return [];
+    }
+    return items.filter((item) => inferSourceType(item) === effectiveSourceType);
+  }, [effectiveSourceType, items]);
+
+  const availablePlayerTags = useMemo(() => {
+    const unique = new Map<string, string>();
+    sourceFilteredItems.forEach((item) => {
+      const tags = item.metadata?.tags ?? [];
+      tags.forEach((tag) => {
+        if (!isPlayerRelatedTag(tag)) {
+          return;
+        }
+        const key = normalizeTag(tag);
+        if (!key || unique.has(key)) {
+          return;
+        }
+        unique.set(key, tag);
+      });
+    });
+    return Array.from(unique.values()).sort((left, right) => left.localeCompare(right, "ru"));
+  }, [sourceFilteredItems]);
+
+  const availableGenreTags = useMemo(() => {
+    const unique = new Map<string, string>();
+    sourceFilteredItems.forEach((item) => {
+      const tags = item.metadata?.tags ?? [];
+      tags.forEach((tag) => {
+        if (isPlayerRelatedTag(tag)) {
+          return;
+        }
+        const key = normalizeTag(tag);
+        if (!key || unique.has(key)) {
+          return;
+        }
+        unique.set(key, tag);
+      });
+    });
+    return Array.from(unique.values()).sort((left, right) => left.localeCompare(right, "ru"));
+  }, [sourceFilteredItems]);
+
+  const filteredItems = useMemo(() => {
+    return sourceFilteredItems.filter((item) => {
+      const tags = item.metadata?.tags ?? [];
+      const playerTags = tags.filter((tag) => isPlayerRelatedTag(tag));
+      const genreTags = tags.filter((tag) => !isPlayerRelatedTag(tag));
+
+      const matchesPlayers = matchesCategoryTags(playerTags, selectedPlayerTags, playerTagMode);
+      const matchesGenres = matchesCategoryTags(genreTags, selectedGenreTags, genreTagMode);
+
+      return matchesPlayers && matchesGenres;
+    });
+  }, [sourceFilteredItems, selectedPlayerTags, playerTagMode, selectedGenreTags, genreTagMode]);
+
+  const sortedItems = useMemo(() => {
+    const next = [...filteredItems];
+    if (sortMode === "likes") {
+      return next.sort((left, right) => right.likes - left.likes);
+    }
+    if (sortMode === "rating") {
+      return next.sort((left, right) => getItemRating(right) - getItemRating(left));
+    }
+    return next.sort((left, right) => toTimestamp(right.created_at) - toTimestamp(left.created_at));
+  }, [filteredItems, sortMode]);
 
   const firstSeenItemIndex = useMemo(() => {
     if (lastViewedAtTimestamp === null) {
@@ -133,7 +272,48 @@ export function ListDetailsPage() {
     return sortedItems.findIndex((item) => getItemUpdatedTimestamp(item) <= lastViewedAtTimestamp);
   }, [lastViewedAtTimestamp, sortedItems]);
 
-  const showSeenDivider = firstSeenItemIndex > 0;
+  const showSeenDivider = sortMode === "date_added" && firstSeenItemIndex > 0;
+
+  const toggleTagSelection = (
+    tag: string,
+    setState: Dispatch<SetStateAction<string[]>>,
+  ) => {
+    setState((current) => {
+      const exists = current.some((currentTag) => normalizeTag(currentTag) === normalizeTag(tag));
+      if (exists) {
+        return current.filter((currentTag) => normalizeTag(currentTag) !== normalizeTag(tag));
+      }
+      return [...current, tag];
+    });
+  };
+
+  const handleSourceTypeChange = (nextSourceType: SourceType) => {
+    setSelectedSourceType(nextSourceType);
+    setSelectedPlayerTags([]);
+    setSelectedGenreTags([]);
+    setPlayerTagMode("or");
+    setGenreTagMode("or");
+  };
+
+  useEffect(() => {
+    if (sourceTypeOptions.length === 1) {
+      if (selectedSourceType !== sourceTypeOptions[0]) {
+        setSelectedSourceType(sourceTypeOptions[0]);
+      }
+      return;
+    }
+
+    if (
+      selectedSourceType
+      && !sourceTypeOptions.includes(selectedSourceType)
+    ) {
+      setSelectedSourceType(null);
+      setSelectedPlayerTags([]);
+      setSelectedGenreTags([]);
+      setPlayerTagMode("or");
+      setGenreTagMode("or");
+    }
+  }, [sourceTypeOptions, selectedSourceType]);
 
   const loadNotifyCandidates = async (itemId: string, query: string) => {
     const response = await api.get<ItemNotifyCandidatesResponse>(
@@ -875,6 +1055,141 @@ export function ListDetailsPage() {
             </Card>
           ) : null}
 
+          {items.length > 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Фильтры и сортировка</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                  <p className="text-sm font-medium">Сортировка</p>
+                  <select
+                    value={sortMode}
+                    onChange={(event) => setSortMode(event.target.value as SortMode)}
+                    className="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-sm focus-visible:ring-1 focus-visible:outline-none md:w-[280px]"
+                  >
+                    <option value="date_added">По дате добавления</option>
+                    <option value="likes">По кол-ву лайков</option>
+                    <option value="rating">По рейтингу</option>
+                  </select>
+                </div>
+
+                <div className="border-border border-t" />
+
+                <Button
+                  size="lg"
+                  variant="ghost"
+                  className="w-full justify-between px-0 hover:bg-muted/0 dark:hover:bg-muted/0"
+                  onClick={() => setIsFiltersExpanded((current) => !current)}
+                >
+                  <span>Фильтрация</span>
+                  {isFiltersExpanded ? <ChevronUp /> : <ChevronDown />}
+                </Button>
+
+                {isFiltersExpanded ? (
+                  <>
+                    {sourceTypeOptions.length > 1 ? (
+                      <div className="space-y-2">
+                        <p className="text-sm font-medium">Тип (source_type)</p>
+                        <div className="flex flex-wrap gap-2">
+                          {sourceTypeOptions.map((sourceType) => (
+                            <Button
+                              key={sourceType}
+                              size="sm"
+                              variant={selectedSourceType === sourceType ? "default" : "outline"}
+                              onClick={() => handleSourceTypeChange(sourceType)}
+                            >
+                              {SOURCE_TYPE_LABELS[sourceType]}
+                            </Button>
+                          ))}
+                        </div>
+                        {!selectedSourceType ? (
+                          <p className="text-muted-foreground text-xs">
+                            Сначала выберите тип, чтобы открыть фильтры тегов.
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    {effectiveSourceType ? (
+                      <>
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-medium">Теги по игрокам</p>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setPlayerTagMode((current) => (current === "and" ? "or" : "and"))}
+                            >
+                              {playerTagMode.toUpperCase()}
+                            </Button>
+                          </div>
+
+                          {availablePlayerTags.length > 0 ? (
+                            <div className="flex flex-wrap gap-2">
+                              {availablePlayerTags.map((tag) => {
+                                const isSelected = selectedPlayerTags.some(
+                                  (currentTag) => normalizeTag(currentTag) === normalizeTag(tag),
+                                );
+                                return (
+                                  <Button
+                                    key={tag}
+                                    size="sm"
+                                    variant={isSelected ? "default" : "outline"}
+                                    onClick={() => toggleTagSelection(tag, setSelectedPlayerTags)}
+                                  >
+                                    {tag}
+                                  </Button>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <p className="text-muted-foreground text-xs">Теги не найдены.</p>
+                          )}
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-medium">Жанры</p>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setGenreTagMode((current) => (current === "and" ? "or" : "and"))}
+                            >
+                              {genreTagMode.toUpperCase()}
+                            </Button>
+                          </div>
+
+                          {availableGenreTags.length > 0 ? (
+                            <div className="flex flex-wrap gap-2">
+                              {availableGenreTags.map((tag) => {
+                                const isSelected = selectedGenreTags.some(
+                                  (currentTag) => normalizeTag(currentTag) === normalizeTag(tag),
+                                );
+                                return (
+                                  <Button
+                                    key={tag}
+                                    size="sm"
+                                    variant={isSelected ? "default" : "outline"}
+                                    onClick={() => toggleTagSelection(tag, setSelectedGenreTags)}
+                                  >
+                                    {tag}
+                                  </Button>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <p className="text-muted-foreground text-xs">Теги не найдены.</p>
+                          )}
+                        </div>
+                      </>
+                    ) : null}
+                  </>
+                ) : null}
+              </CardContent>
+            </Card>
+          ) : null}
+
           {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
           {sortedItems.length > 0
@@ -911,7 +1226,13 @@ export function ListDetailsPage() {
                   />
                 </Fragment>
               ))
-            : null}
+            : items.length > 0 ? (
+              <Card>
+                <CardContent className="text-muted-foreground py-6 text-sm">
+                  По текущим фильтрам элементов не найдено.
+                </CardContent>
+              </Card>
+            ) : null}
 
           {notifyToast ? (
             <div
