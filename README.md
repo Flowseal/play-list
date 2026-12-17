@@ -2,6 +2,8 @@
 
 Создание личного или shared списка Steam игр и сборок с Curseforge. Тонкая настройка прав у каждого вашего списка, уведомления, настраиваемые провайдеры для аунтентификации и ссылка для приглашения друзей.
 
+<img width="1316" height="1142" alt="image" src="https://github.com/user-attachments/assets/59db44bd-1b1c-4577-aeaa-961fb9f99381" />
+
 ## Build
 
 ### Dev
