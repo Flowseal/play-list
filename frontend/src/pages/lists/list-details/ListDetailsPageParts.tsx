@@ -27,7 +27,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ItemPreview, SteamReviews } from "./ItemPreview";
 import { Dialog } from "radix-ui";
 import { Link, useNavigate } from "react-router";
@@ -391,11 +391,13 @@ export function ListItemCard({
   onAddToMyList: (item: ListItem) => void;
   onDelete: (item: ListItem) => Promise<void>;
 }) {
+  const [isPreviewHover, setIsPreviewHover] = useState(false);
   const meta = item.metadata;
   const name = meta?.name || item.url;
   const isSteam = meta?.source_type === "steam";
   const percent = meta?.steam_reviews_percent;
   const tags = meta?.tags.filter((tag) => tag !== "Unknown") ?? [];
+  const backgroundImage = meta?.background_img;
   const images = meta?.images ?? [];
   const actions = [
     ...(canNotify
@@ -420,17 +422,38 @@ export function ListItemCard({
 
   return (
     <article className="@container relative isolate min-w-0 overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-border">
-      {meta?.background_img && (
-        <img
-          src={meta.background_img}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="pointer-events-none absolute inset-0 -z-10 size-full object-cover item-backdrop motion-safe:transition-opacity motion-safe:duration-500"
-        />
-      )}
-      <div className="item-layout">
-        <ItemPreview images={images} name={name} url={item.url} />
+      {backgroundImage ? (
+        <div
+          className={[
+            "pointer-events-none absolute inset-0 z-0 transition-opacity duration-500",
+            isPreviewHover ? "opacity-10" : "opacity-5",
+          ].join(" ")}
+        >
+          <img src={backgroundImage} alt="" className="h-full w-full object-cover" />
+        </div>
+      ) : null}
+
+      <div
+        className={[
+          "relative z-10 grid grid-cols-[min(32%,9rem)_minmax(0,1fr)] gap-y-4 pb-4 @xl:h-[400px] @xl:grid-rows-[auto_minmax(0,1fr)_auto] @xl:pb-0 transition-[grid-template-columns] duration-400",
+          isPreviewHover && images.length > 1 ? "md:grid-cols-[710px_1fr]" : "md:grid-cols-[280px_1fr]",
+        ].join(" ")}
+      >
+        <Link
+          to={item.url}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`Открыть «${name}»`}
+          className="block h-full min-h-40 overflow-hidden rounded-br-lg @xl:row-span-full @xl:rounded-none"
+        >
+          <ItemPreview
+            name={name}
+            images={images}
+            isHover={isPreviewHover}
+            onHoverChange={setIsPreviewHover}
+          />
+        </Link>
+
         <div className="flex min-w-0 items-start justify-between gap-1 px-4 pt-4 @xl:px-5 @xl:pt-5">
           <div className="min-w-0 space-y-1.5">
             <h2 className="text-base leading-snug font-semibold @xl:line-clamp-2 @xl:text-xl">

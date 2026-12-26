@@ -155,9 +155,9 @@ export function AppLayout() {
         <div className="flex items-center gap-1 md:mt-auto md:flex-col md:gap-2">
           <ActionMenu
             className={cn(link, "overflow-hidden", collapsed && "[&>span]:opacity-0")}
-            text="Тема оформления"
+            text="Тема"
             icon={themes[theme].icon}
-            label={`Тема оформления. Сейчас ${themes[theme].label.toLowerCase()}`}
+            label={`${themes[theme].label}`}
             actions={(Object.keys(themes) as (keyof typeof themes)[]).map((key) => ({
               ...themes[key],
               onSelect: () => rootStore.themeStore.setTheme(key),

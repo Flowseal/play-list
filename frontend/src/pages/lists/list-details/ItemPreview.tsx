@@ -1,6 +1,5 @@
 import { Badge } from "@/components/ui/badge";
 import { useEffect, useState } from "react";
-import "./item-preview.css";
 
 function reviewStyle(percent: number | null) {
   if (percent === null) return "border-border bg-muted text-muted-foreground";
@@ -15,63 +14,64 @@ export function SteamReviews({ percent }: { percent: number | null }) {
   return <Badge className={reviewStyle(percent)}>Отзывы: {percent === null ? "—" : `${percent}%`}</Badge>;
 }
 
-export function ItemPreview({ images, name, url }: { images: string[]; name: string; url: string }) {
-  const [slide, setSlide] = useState(0);
-  const [loaded, setLoaded] = useState<string[]>([]);
-  const [failed, setFailed] = useState<string[]>([]);
-  const frames = [...new Set(images.filter((src) => src && !failed.includes(src)))];
-  const expanded = slide > 0 && frames.length > 1;
-  const current = slide < frames.length ? slide : 1;
-  const requested = expanded ? frames[current] : undefined;
-  // Request one screenshot at a time and keep the last one visible until the next is ready.
-  const visible = requested && (loaded.includes(requested) ? requested : loaded.at(-1));
+export function ItemPreview({
+  name,
+  images,
+  isHover,
+  onHoverChange,
+}: {
+  name: string;
+  images: string[];
+  isHover: boolean;
+  onHoverChange: (nextValue: boolean) => void;
+}) {
+  const [activeSlide, setActiveSlide] = useState(0);
+
+  const handleHover = (hovered: boolean) => {
+    onHoverChange(hovered);
+    setActiveSlide(hovered && images.length > 1 ? 1 : 0);
+  };
 
   useEffect(() => {
-    if (!expanded || requested !== visible || frames.length <= 2) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = window.setTimeout(() => setSlide(current + 1 < frames.length ? current + 1 : 1), 1400);
-    return () => window.clearTimeout(timer);
-  }, [expanded, current, requested, visible, frames.length]);
+    if (!isHover || images.length <= 1) return;
+    let nextIndex = 1;
+
+    const intervalId = window.setInterval(() => {
+      nextIndex = nextIndex + 1 >= images.length ? 1 : nextIndex + 1;
+      setActiveSlide(nextIndex);
+    }, 1400);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [images, isHover]);
 
   return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noreferrer"
-      aria-label={`Открыть «${name}»`}
-      data-previewing={expanded}
-      className="item-preview relative flex items-center justify-center overflow-hidden bg-muted text-muted-foreground focus-visible:-outline-offset-4"
-      onMouseEnter={() => {
-        if (frames.length > 1 && window.matchMedia("(hover: hover)").matches) setSlide(1);
-      }}
-      onMouseLeave={() => setSlide(0)}
+    <div
+      className="relative h-full w-full overflow-hidden"
+      onMouseEnter={() => handleHover(true)}
+      onMouseLeave={() => handleHover(false)}
     >
-      {!frames.length && (
-        <span className="text-2xl font-semibold" aria-hidden>
+      {images.length > 0 ? (
+        images.map((image, index) => (
+          <img
+            key={`${image}-${index}`}
+            src={image}
+            alt=""
+            className={[
+              "absolute inset-0 h-full w-full object-cover transition-opacity duration-500",
+              index === activeSlide ? "opacity-100" : "opacity-0",
+            ].join(" ")}
+          />
+        ))
+      ) : (
+        <span
+          className="flex h-full items-center justify-center bg-muted text-2xl font-semibold text-muted-foreground"
+          aria-hidden
+        >
           {name.slice(0, 2).toUpperCase()}
         </span>
       )}
-      {frames.map((src, index) => {
-        if (index !== 0 && src !== requested && !loaded.includes(src)) return null;
-        return (
-          <img
-            key={src}
-            src={src}
-            loading={index === 0 ? "lazy" : "eager"}
-            decoding="async"
-            alt=""
-            className="absolute inset-0 size-full object-cover motion-safe:transition-opacity motion-safe:duration-500"
-            style={{ opacity: index === 0 || src === visible ? 1 : 0 }}
-            onLoad={() => {
-              if (index > 0) setLoaded((prev) => [...prev, src]);
-            }}
-            onError={() => {
-              setFailed((prev) => [...prev, src]);
-              setSlide(expanded ? 1 : 0);
-            }}
-          />
-        );
-      })}
-    </a>
+    </div>
   );
 }

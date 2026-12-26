@@ -58,8 +58,8 @@ function TagOptions({ path, query, onChange }: FilterProps & { path: string }) {
                 onChange(next);
               }}
             >
-              <option value="or">Любой тег</option>
-              <option value="and">Все теги</option>
+              <option value="or">Любой</option>
+              <option value="and">Строгое совпадение</option>
             </Select>
           )}
         </div>
