@@ -1,17 +1,14 @@
 import { Button } from "@/components/ui/button";
 import { ListNameModal } from "@/components/lists/ListNameModal";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { ListMenu } from "@/components/lists/ListMenu";
+import { Virtuoso } from "react-virtuoso";
+import { itemCount } from "@/lib/list-preview";
+import { ListFilters } from "./list-details/ListFilters";
+import { useListItems } from "./list-details/useListItems";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStoreValue } from "@/hooks/useStoreValue";
 import { api } from "@/lib/api";
-import { getItemUpdatedTimestamp, getListLastViewedAtKey, toTimestamp } from "@/lib/list-timestamps";
 import { getListPath, PENDING_INVITE_REDIRECT_KEY, RoutePath } from "@/routes";
 import { rootStore } from "@/stores/root-store";
 import type {
@@ -26,7 +23,6 @@ import type {
   ListItem,
   ListMember,
   ListMembersResponse,
-  ListItemsResponse,
   ListItemVoteType,
   ListSummary,
   UserProfile,
@@ -35,79 +31,36 @@ import type {
 import {
   AccessSettingsModal,
   AddToMyListModal,
-  buildMemberDrafts,
   InviteAuthRequiredModal,
   ListItemCard,
   NotifyRecipientsModal,
   type MemberDraft,
   VotersModal,
 } from "@/pages/lists/list-details/ListDetailsPageParts";
-import { ChevronDown, ChevronUp, Settings2 } from "lucide-react";
-import { Fragment, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { Globe2, LockKeyhole, Plus, Users } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 
 const LIST_LAST_VIEWED_UPDATE_DELAY_MS = 5_000;
-const PLAYER_TAG_KEYWORDS = ["игрок", "кооп", "ммо", "player", "coop", "mmo", "pvp", "pve"];
 
-type SortMode = "date_added" | "likes" | "rating";
-type SourceType = "steam" | "modpack" | "other";
-type TagMatchMode = "or" | "and";
-
-const SOURCE_TYPE_LABELS: Record<SourceType, string> = {
-  steam: "Steam",
-  modpack: "Modpack",
-  other: "Other",
-};
-
-const inferSourceType = (item: ListItem): SourceType => {
-  if (item.metadata?.source_type) {
-    return item.metadata.source_type;
-  }
-
-  if (item.url.startsWith("https://store.steampowered.com/app/")) {
-    return "steam";
-  }
-  if (item.url.startsWith("https://www.curseforge.com/minecraft/modpacks/")) {
-    return "modpack";
-  }
-  return "other";
-};
-
-const normalizeTag = (tag: string) => tag.trim().toLowerCase();
-
-const isPlayerRelatedTag = (tag: string): boolean => {
-  const normalized = normalizeTag(tag);
-  return PLAYER_TAG_KEYWORDS.some((keyword) => normalized.includes(keyword));
-};
-
-const getItemRating = (item: ListItem): number => {
-  const sourceType = inferSourceType(item);
-  if (sourceType === "steam") {
-    return item.metadata?.steam_reviews_percent ?? 0;
-  }
-  if (sourceType === "modpack") {
-    return item.metadata?.modpack_downloads ?? 0;
-  }
-  return 0;
-};
-
-const matchesCategoryTags = (
-  itemTags: string[],
-  selectedTags: string[],
-  mode: TagMatchMode,
-): boolean => {
-  if (selectedTags.length === 0) {
-    return true;
-  }
-
-  const normalizedItemTags = new Set(itemTags.map(normalizeTag));
-  const checks = selectedTags.map((selectedTag) => normalizedItemTags.has(normalizeTag(selectedTag)));
-
-  return mode === "and" ? checks.every(Boolean) : checks.some(Boolean);
-};
+function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+      <span className="text-destructive">{message}</span>
+      <Button variant="outline" onClick={onRetry}>
+        Повторить
+      </Button>
+    </div>
+  );
+}
 
 export function ListDetailsPage() {
   const { listId } = useParams();
+  if (!listId) return null;
+  return <ListDetails key={listId} listId={listId} />;
+}
+
+function ListDetails({ listId }: { listId: string }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const isAuthenticated = useStoreValue(() => rootStore.sessionStore.isAuthenticated);
@@ -121,12 +74,12 @@ export function ListDetailsPage() {
   );
 
   const [listInfo, setListInfo] = useState<ListSummary | null>(null);
-  const [items, setItems] = useState<ListItem[]>([]);
+  const feed = useListItems(listInfo?.id);
+  const [newestId, setNewestId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmittingItem, setIsSubmittingItem] = useState(false);
   const [newItemUrl, setNewItemUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [addedByUsernames, setAddedByUsernames] = useState<Record<string, string>>({});
 
   const [votesModalItemId, setVotesModalItemId] = useState<string | null>(null);
   const [votes, setVotes] = useState<ItemVotesResponse | null>(null);
@@ -134,9 +87,12 @@ export function ListDetailsPage() {
 
   const [addTargetItem, setAddTargetItem] = useState<ListItem | null>(null);
   const [selectedListId, setSelectedListId] = useState("");
+  const loadingLists = useStoreValue(() => rootStore.listsStore.isLoadingLists);
+  const targetLists = myLists.filter((list) => list.id !== listId);
+  const targetId = selectedListId || targetLists[0]?.id || "";
   const [isAddingToList, setIsAddingToList] = useState(false);
   const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
-  const [isInviteAuthModalOpen, setIsInviteAuthModalOpen] = useState(false);
+  const [isInviteAuthModalOpen, setIsInviteAuthModalOpen] = useState(true);
 
   const [isAccessModalOpen, setIsAccessModalOpen] = useState(false);
   const [isAccessLoading, setIsAccessLoading] = useState(false);
@@ -157,7 +113,6 @@ export function ListDetailsPage() {
   const [isCreatingInvite, setIsCreatingInvite] = useState(false);
   const [isDeletingInviteId, setIsDeletingInviteId] = useState<string | null>(null);
   const [copiedInviteId, setCopiedInviteId] = useState<string | null>(null);
-  const [lastViewedAtTimestamp, setLastViewedAtTimestamp] = useState<number | null>(null);
   const [notifyingItemIds, setNotifyingItemIds] = useState<Set<string>>(new Set());
   const [isNotifyRecipientsModalOpen, setIsNotifyRecipientsModalOpen] = useState(false);
   const [notifyTargetItem, setNotifyTargetItem] = useState<ListItem | null>(null);
@@ -171,150 +126,14 @@ export function ListDetailsPage() {
     type: "success" | "error";
     message: string;
   } | null>(null);
-  const [sortMode, setSortMode] = useState<SortMode>("date_added");
-  const [selectedSourceType, setSelectedSourceType] = useState<SourceType | null>(null);
-  const [selectedPlayerTags, setSelectedPlayerTags] = useState<string[]>([]);
-  const [selectedGenreTags, setSelectedGenreTags] = useState<string[]>([]);
-  const [playerTagMode, setPlayerTagMode] = useState<TagMatchMode>("or");
-  const [genreTagMode, setGenreTagMode] = useState<TagMatchMode>("or");
-  const [isFiltersExpanded, setIsFiltersExpanded] = useState(false);
-
   const isOwnList = listInfo?.owner_id === currentUserId;
+  const listError = useStoreValue(() => rootStore.listsStore.error);
   const isListActionPending = useStoreValue(() =>
     listInfo ? rootStore.listsStore.isListActionPending(listInfo.id) : false,
   );
   const inviteToken = searchParams.get("invite")?.trim() ?? "";
 
-  const sourceTypeOptions = useMemo(() => {
-    const options = Array.from(new Set(items.map(inferSourceType)));
-    return options.sort((left, right) => SOURCE_TYPE_LABELS[left].localeCompare(SOURCE_TYPE_LABELS[right], "ru"));
-  }, [items]);
-
-  const effectiveSourceType = useMemo(() => {
-    if (sourceTypeOptions.length === 1) {
-      return sourceTypeOptions[0];
-    }
-    return selectedSourceType;
-  }, [selectedSourceType, sourceTypeOptions]);
-
-  const sourceFilteredItems = useMemo(() => {
-    if (!effectiveSourceType) {
-      return [];
-    }
-    return items.filter((item) => inferSourceType(item) === effectiveSourceType);
-  }, [effectiveSourceType, items]);
-
-  const availablePlayerTags = useMemo(() => {
-    const unique = new Map<string, string>();
-    sourceFilteredItems.forEach((item) => {
-      const tags = item.metadata?.tags ?? [];
-      tags.forEach((tag) => {
-        if (!isPlayerRelatedTag(tag)) {
-          return;
-        }
-        const key = normalizeTag(tag);
-        if (!key || unique.has(key)) {
-          return;
-        }
-        unique.set(key, tag);
-      });
-    });
-    return Array.from(unique.values()).sort((left, right) => left.localeCompare(right, "ru"));
-  }, [sourceFilteredItems]);
-
-  const availableGenreTags = useMemo(() => {
-    const unique = new Map<string, string>();
-    sourceFilteredItems.forEach((item) => {
-      const tags = item.metadata?.tags ?? [];
-      tags.forEach((tag) => {
-        if (isPlayerRelatedTag(tag)) {
-          return;
-        }
-        const key = normalizeTag(tag);
-        if (!key || unique.has(key)) {
-          return;
-        }
-        unique.set(key, tag);
-      });
-    });
-    return Array.from(unique.values()).sort((left, right) => left.localeCompare(right, "ru"));
-  }, [sourceFilteredItems]);
-
-  const filteredItems = useMemo(() => {
-    return sourceFilteredItems.filter((item) => {
-      const tags = item.metadata?.tags ?? [];
-      const playerTags = tags.filter((tag) => isPlayerRelatedTag(tag));
-      const genreTags = tags.filter((tag) => !isPlayerRelatedTag(tag));
-
-      const matchesPlayers = matchesCategoryTags(playerTags, selectedPlayerTags, playerTagMode);
-      const matchesGenres = matchesCategoryTags(genreTags, selectedGenreTags, genreTagMode);
-
-      return matchesPlayers && matchesGenres;
-    });
-  }, [sourceFilteredItems, selectedPlayerTags, playerTagMode, selectedGenreTags, genreTagMode]);
-
-  const sortedItems = useMemo(() => {
-    const next = [...filteredItems];
-    if (sortMode === "likes") {
-      return next.sort((left, right) => right.likes - left.likes);
-    }
-    if (sortMode === "rating") {
-      return next.sort((left, right) => getItemRating(right) - getItemRating(left));
-    }
-    return next.sort((left, right) => toTimestamp(right.created_at) - toTimestamp(left.created_at));
-  }, [filteredItems, sortMode]);
-
-  const firstSeenItemIndex = useMemo(() => {
-    if (lastViewedAtTimestamp === null) {
-      return -1;
-    }
-
-    return sortedItems.findIndex((item) => getItemUpdatedTimestamp(item) <= lastViewedAtTimestamp);
-  }, [lastViewedAtTimestamp, sortedItems]);
-
-  const showSeenDivider = sortMode === "date_added" && firstSeenItemIndex > 0;
-
-  const toggleTagSelection = (
-    tag: string,
-    setState: Dispatch<SetStateAction<string[]>>,
-  ) => {
-    setState((current) => {
-      const exists = current.some((currentTag) => normalizeTag(currentTag) === normalizeTag(tag));
-      if (exists) {
-        return current.filter((currentTag) => normalizeTag(currentTag) !== normalizeTag(tag));
-      }
-      return [...current, tag];
-    });
-  };
-
-  const handleSourceTypeChange = (nextSourceType: SourceType) => {
-    setSelectedSourceType(nextSourceType);
-    setSelectedPlayerTags([]);
-    setSelectedGenreTags([]);
-    setPlayerTagMode("or");
-    setGenreTagMode("or");
-  };
-
-  useEffect(() => {
-    if (sourceTypeOptions.length === 1) {
-      if (selectedSourceType !== sourceTypeOptions[0]) {
-        setSelectedSourceType(sourceTypeOptions[0]);
-      }
-      return;
-    }
-
-    if (
-      selectedSourceType
-      && !sourceTypeOptions.includes(selectedSourceType)
-    ) {
-      setSelectedSourceType(null);
-      setSelectedPlayerTags([]);
-      setSelectedGenreTags([]);
-      setPlayerTagMode("or");
-      setGenreTagMode("or");
-    }
-  }, [sourceTypeOptions, selectedSourceType]);
-
+  const seenId = listInfo?.last_seen_item_id;
   const loadNotifyCandidates = async (itemId: string, query: string) => {
     const response = await api.get<ItemNotifyCandidatesResponse>(
       `/lists/items/${itemId}/notify/candidates?q=${encodeURIComponent(query)}`,
@@ -350,9 +169,7 @@ export function ListDetailsPage() {
         await loadNotifyCandidates(notifyTargetItem.id, notifyRecipientsQuery.trim());
       } catch (searchError) {
         setError(
-          searchError instanceof Error
-            ? searchError.message
-            : "Не удалось загрузить список пользователей",
+          searchError instanceof Error ? searchError.message : "Не удалось загрузить список пользователей",
         );
       } finally {
         setIsSearchingNotifyUsers(false);
@@ -365,122 +182,77 @@ export function ListDetailsPage() {
   }, [isNotifyRecipientsModalOpen, notifyRecipientsQuery, notifyTargetItem]);
 
   useEffect(() => {
-    if (!listId) {
-      setLastViewedAtTimestamp(null);
-      return;
-    }
-
-    const rawLastViewedAt = localStorage.getItem(getListLastViewedAtKey(listId));
-    const parsedTimestamp = toTimestamp(rawLastViewedAt);
-    setLastViewedAtTimestamp(parsedTimestamp > 0 ? parsedTimestamp : null);
-  }, [listId]);
-
-  useEffect(() => {
-    if (!listId) {
-      return;
-    }
-
+    if (isSessionRefreshing) return;
     let cancelled = false;
-    let lastViewedTimeoutId: number | null = null;
-
     const loadList = async () => {
-      setIsLoading(true);
-      setError(null);
-
       try {
         if (inviteToken && isAuthenticated) {
           const joined = await api.post<JoinInviteResponse>(`/lists/invites/${inviteToken}/join`);
-          if (joined.list.id !== listId) {
-            navigate(getListPath(joined.list.id), { replace: true });
-            return;
-          }
-        }
-        const [loadedList, loadedItems] = await Promise.all([
-          api.get<ListSummary>(`/lists/${listId}`),
-          api.get<ListItemsResponse>(`/lists/${listId}/items`),
-        ]);
-        if (cancelled) {
+          if (!cancelled) navigate(getListPath(joined.list.id), { replace: true });
           return;
         }
-        setListInfo(loadedList);
-        setItems(loadedItems.items);
-        lastViewedTimeoutId = window.setTimeout(() => {
-          if (cancelled) {
-            return;
-          }
-          localStorage.setItem(getListLastViewedAtKey(listId), new Date().toISOString());
-        }, LIST_LAST_VIEWED_UPDATE_DELAY_MS);
-
-        const uniqueAuthorIds = Array.from(
-          new Set(loadedItems.items.map((item) => item.added_by_user_id)),
-        );
-        const missingAuthorIds = uniqueAuthorIds.filter((userId) => !addedByUsernames[userId]);
-
-        if (missingAuthorIds.length > 0) {
-          const profileResponses = await Promise.allSettled(
-            missingAuthorIds.map((userId) => api.get<UserProfile>(`/profiles/${userId}`)),
-          );
-
-          const loadedUsernames: Record<string, string> = {};
-          profileResponses.forEach((response) => {
-            if (response.status === "fulfilled") {
-              loadedUsernames[response.value.id] = response.value.username;
-            }
-          });
-
-          if (Object.keys(loadedUsernames).length > 0) {
-            setAddedByUsernames((current) => ({ ...current, ...loadedUsernames }));
-          }
-        }
-
-        if (inviteToken && isAuthenticated) {
-          navigate(getListPath(listId), { replace: true });
+        const loaded = await api.get<ListSummary>(`/lists/${listId}`);
+        if (!cancelled) {
+          setListInfo(loaded);
+          setError(null);
         }
       } catch (loadError) {
         if (!cancelled) {
           setError(loadError instanceof Error ? loadError.message : "Не удалось загрузить список");
           setListInfo(null);
-          setItems([]);
         }
       } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
+        if (!cancelled) setIsLoading(false);
       }
     };
-
     void loadList();
-    if (isAuthenticated) {
-      void rootStore.listsStore.loadLists();
-    }
-
     return () => {
       cancelled = true;
-      if (lastViewedTimeoutId !== null) {
-        window.clearTimeout(lastViewedTimeoutId);
-      }
     };
-  }, [inviteToken, isAuthenticated, listId, navigate]);
+  }, [inviteToken, isAuthenticated, isSessionRefreshing, listId, navigate]);
 
+  // Overscan mounts cards that have not actually entered the viewport yet.
+  const observeItem = useCallback(
+    (node: HTMLDivElement | null) => {
+      const id = node?.dataset.itemId;
+      if (!node || !id || !currentUserId) return;
+      const observer = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting) return;
+        setNewestId((previous) => (!previous || id > previous ? id : previous));
+        observer.disconnect();
+      });
+      observer.observe(node);
+      return () => observer.disconnect();
+    },
+    [currentUserId],
+  );
+  const emptyList = feed.data?.total === 0 && listInfo?.items_count === 0;
   useEffect(() => {
-    if (!currentUserId || !currentUsername) {
+    if (
+      feed.isUpdating ||
+      !currentUserId ||
+      (!newestId && !emptyList) ||
+      (seenId && (!newestId || newestId <= seenId))
+    )
       return;
-    }
-
-    setAddedByUsernames((current) => ({
-      ...current,
-      [currentUserId]: currentUsername,
-    }));
-  }, [currentUserId, currentUsername]);
-
-  useEffect(() => {
-    if (inviteToken && !isAuthenticated) {
-      setIsInviteAuthModalOpen(true);
-      return;
-    }
-
-    setIsInviteAuthModalOpen(false);
-  }, [inviteToken, isAuthenticated]);
+    let timer: number | undefined;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      timer = window.setTimeout(() => {
+        void api.post(`/lists/${listId}/view`, { item_id: newestId }).catch(() => {
+          // A failed read receipt leaves the server marker unchanged for the next visit.
+        });
+        document.removeEventListener("visibilitychange", schedule);
+      }, LIST_LAST_VIEWED_UPDATE_DELAY_MS);
+    };
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", schedule);
+    };
+  }, [listId, currentUserId, newestId, emptyList, seenId, feed.isUpdating]);
 
   if (isSessionRefreshing) {
     return <Skeleton className="h-36 w-full" />;
@@ -501,18 +273,20 @@ export function ListDetailsPage() {
 
     try {
       const created = await api.post<ListItem>(`/lists/${listId}/items`, { url: trimmedUrl });
-      setItems((current) => [created, ...current]);
-      if (currentUserId && currentUsername) {
-        setAddedByUsernames((current) => ({
-          ...current,
-          [currentUserId]: currentUsername,
-        }));
-      }
+      const source = created.metadata?.source_type ?? "other";
+      setListInfo(
+        (current) =>
+          current && {
+            ...current,
+            items_count: current.items_count + 1,
+            last_seen_item_id: created.id,
+            new_items_count: 0,
+            source_counts: { ...current.source_counts, [source]: current.source_counts[source] + 1 },
+          },
+      );
       setNewItemUrl("");
-      if (listInfo) {
-        setListInfo({ ...listInfo, items_count: listInfo.items_count + 1 });
-      }
-      localStorage.setItem(getListLastViewedAtKey(listId!), new Date(Date.now() + 3000).toISOString());
+      feed.changeQuery(new URLSearchParams());
+      feed.reload();
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Не удалось добавить элемент");
     } finally {
@@ -531,10 +305,8 @@ export function ListDetailsPage() {
         item.current_vote === voteType
           ? await api.delete<ListItem>(`/lists/items/${item.id}/vote`)
           : await api.post<ListItem>(`/lists/items/${item.id}/vote`, { vote_type: voteType });
-      
-      setItems((current) =>
-       current.map((currentItem) => (currentItem.id === item.id ? updated : currentItem)),
-      );
+
+      feed.replaceItem(updated);
     } catch (voteError) {
       setError(voteError instanceof Error ? voteError.message : "Не удалось обновить голос");
     }
@@ -547,15 +319,19 @@ export function ListDetailsPage() {
 
     try {
       await api.delete(`/lists/${listId}/items/${item.id}`);
-      setItems((current) => current.filter((currentItem) => currentItem.id !== item.id));
-      setListInfo((current) =>
-        current
-          ? {
-              ...current,
-              items_count: Math.max(0, current.items_count - 1),
-            }
-          : current,
+      const source = item.metadata?.source_type ?? "other";
+      setListInfo(
+        (current) =>
+          current && {
+            ...current,
+            items_count: Math.max(0, current.items_count - 1),
+            source_counts: {
+              ...current.source_counts,
+              [source]: Math.max(0, current.source_counts[source] - 1),
+            },
+          },
       );
+      feed.reload();
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : "Не удалось удалить элемент");
     }
@@ -587,9 +363,7 @@ export function ListDetailsPage() {
         });
       }
     } catch (notifyError) {
-      const message = notifyError instanceof Error
-        ? notifyError.message
-        : "Не удалось отправить уведомления";
+      const message = notifyError instanceof Error ? notifyError.message : "Не удалось отправить уведомления";
       setError(message);
       setNotifyToast({
         type: "error",
@@ -628,9 +402,7 @@ export function ListDetailsPage() {
   };
 
   const handleRemoveSelectedNotifyUser = (userId: string) => {
-    setSelectedNotifyUsers((current) =>
-      current.filter((selected) => selected.id !== userId),
-    );
+    setSelectedNotifyUsers((current) => current.filter((selected) => selected.id !== userId));
   };
 
   const handleSendSelectedNotify = async () => {
@@ -671,12 +443,14 @@ export function ListDetailsPage() {
   };
 
   const openAddToMyList = (item: ListItem) => {
+    setError(null);
     setAddTargetItem(item);
-    setSelectedListId(myLists[0]?.id ?? "");
+    setSelectedListId("");
+    void rootStore.listsStore.loadLists();
   };
 
   const handleAddToMyList = async () => {
-    if (!addTargetItem || !selectedListId) {
+    if (!addTargetItem || !targetId) {
       return;
     }
 
@@ -684,8 +458,8 @@ export function ListDetailsPage() {
     setError(null);
 
     try {
-      await api.post(`/lists/${selectedListId}/items`, { url: addTargetItem.url });
-      setAddTargetItem(null);      
+      await api.post(`/lists/${targetId}/items`, { url: addTargetItem.url });
+      setAddTargetItem(null);
     } catch (addError) {
       setError(addError instanceof Error ? addError.message : "Не удалось добавить в ваш список");
     } finally {
@@ -715,14 +489,13 @@ export function ListDetailsPage() {
       return;
     }
 
-    if (!window.confirm(`Удалить список \"${listInfo.name}\"?`)) {
+    if (!window.confirm(`Удалить список «${listInfo.name}»?`)) {
       return;
     }
 
     const deleted = await rootStore.listsStore.deleteList(listInfo.id);
-    if (deleted) {
-      navigate(RoutePath.Lists);
-    }
+    if (deleted) navigate(RoutePath.Lists);
+    else setError(rootStore.listsStore.error);
   };
 
   const loadAccessSettings = async () => {
@@ -740,7 +513,11 @@ export function ListDetailsPage() {
       ]);
 
       setSharedMembers(loadedMembers.members);
-      setMemberDrafts(buildMemberDrafts(loadedMembers.members));
+      setMemberDrafts(
+        Object.fromEntries(
+          loadedMembers.members.map((member) => [member.user_id, { can_add: member.can_add }]),
+        ),
+      );
       setInviteLinks(loadedInvites.invites.filter((invite) => invite.is_active));
 
       const userIds = Array.from(new Set(loadedMembers.members.map((member) => member.user_id)));
@@ -954,11 +731,7 @@ export function ListDetailsPage() {
       await api.delete(`/lists/${listInfo.id}/invites/${inviteId}`);
       setInviteLinks((current) => current.filter((invite) => invite.id !== inviteId));
     } catch (deleteInviteError) {
-      setError(
-        deleteInviteError instanceof Error
-          ? deleteInviteError.message
-          : "Не удалось удалить ссылку",
-      );
+      setError(deleteInviteError instanceof Error ? deleteInviteError.message : "Не удалось удалить ссылку");
     } finally {
       setIsDeletingInviteId(null);
     }
@@ -973,7 +746,8 @@ export function ListDetailsPage() {
     const toggled = await rootStore.listsStore.toggleListSharing(listInfo);
     if (toggled) {
       setListInfo((current) => (current ? { ...current, is_public: nextVisibility } : current));
-    }
+      setError(null);
+    } else setError(rootStore.listsStore.error);
   };
 
   return (
@@ -982,265 +756,177 @@ export function ListDetailsPage() {
         <>
           <Skeleton className="h-10 w-64" />
           <Skeleton className="h-24 w-full" />
-          <Skeleton className="h-[360px] w-full" />
+          <Skeleton className="h-80 w-full sm:h-[400px]" />
         </>
       ) : listInfo ? (
         <>
-          <div className="space-y-1">
-            <h1 className="text-2xl font-semibold md:text-3xl">{listInfo.name}</h1>
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-muted-foreground text-sm">Элементов: {listInfo.items_count}</p>
-              {isOwnList ? (
-                <>
-                  <Button
-                    variant={listInfo.is_public ? "secondary" : "outline"}
-                    disabled={isListActionPending}
-                    onClick={() => void handleToggleVisibility()}
-                  >
-                    {listInfo.is_public ? "Публичный" : "Приватный"}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={handleOpenAccessModal}
-                  >
-                    <Settings2 />
-                    Доступы
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={isListActionPending}
-                    onClick={() => setIsRenameModalOpen(true)}
-                  >
-                    Переименовать
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    disabled={isListActionPending}
-                    onClick={() => void handleDeleteList()}
-                  >
-                    Удалить
-                  </Button>
-                </>
-              ) : null}
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 space-y-2">
+              <h1 className="text-2xl leading-tight font-semibold md:text-3xl">{listInfo.name}</h1>
+              <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                <span>{itemCount(listInfo.items_count)}</span>
+                <span className="inline-flex items-center gap-1.5">
+                  {listInfo.is_public ? <Globe2 className="size-4" /> : <LockKeyhole className="size-4" />}
+                  {listInfo.is_public ? "Публичный" : "Приватный"}
+                </span>
+              </div>
             </div>
+            {isOwnList && (
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="outline"
+                  aria-label="Управление доступом"
+                  title="Управление доступом"
+                  className="px-2.5"
+                  onClick={handleOpenAccessModal}
+                >
+                  <Users />
+                  <span className="hidden sm:inline">Доступ</span>
+                </Button>
+                <ListMenu
+                  list={listInfo}
+                  pending={isListActionPending}
+                  onToggle={() => void handleToggleVisibility()}
+                  onRename={() => setIsRenameModalOpen(true)}
+                  onDelete={() => void handleDeleteList()}
+                />
+              </div>
+            )}
           </div>
 
-          {isAuthenticated && listInfo.can_add ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>Добавить элемент по ссылке</CardTitle>
-                <CardDescription>
-                  Поддерживаются Steam и Curseforge-modpack ссылки
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-3 md:flex-row">
-                <Input
-                  value={newItemUrl}
-                  onChange={(event) => setNewItemUrl(event.target.value)}
-                  placeholder="Вставьте ссылку на элемент"
-                />
-                <Button onClick={() => void handleAddItem()} disabled={isSubmittingItem}>
-                  {isSubmittingItem ? "Добавляем..." : "Добавить"}
-                </Button>
-              </CardContent>
-            </Card>
-          ) : isAuthenticated ? (
-            <Card>
-              <CardContent className="text-muted-foreground py-6 text-sm">
-                У вас нет прав добавлять элементы в этот список.
-              </CardContent>
-            </Card>
-          ) : null}
+          {isAuthenticated && listInfo.can_add && (
+            <form
+              className="flex gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleAddItem();
+              }}
+            >
+              <Input
+                value={newItemUrl}
+                type="url"
+                required
+                disabled={isSubmittingItem}
+                onChange={(event) => setNewItemUrl(event.target.value)}
+                placeholder="Steam или CurseForge"
+                aria-label="Ссылка на Steam или CurseForge"
+              />
+              <Button type="submit" disabled={isSubmittingItem || !newItemUrl.trim()} aria-label="Добавить">
+                <Plus />
+                <span className="hidden sm:inline">{isSubmittingItem ? "Добавляем…" : "Добавить"}</span>
+              </Button>
+            </form>
+          )}
+          {error && (
+            <p role="alert" className="text-destructive text-sm">
+              {error}
+            </p>
+          )}
 
-          {items.length > 0 ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>Фильтры и сортировка</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                  <p className="text-sm font-medium">Сортировка</p>
-                  <select
-                    value={sortMode}
-                    onChange={(event) => setSortMode(event.target.value as SortMode)}
-                    className="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-sm focus-visible:ring-1 focus-visible:outline-none md:w-[280px]"
-                  >
-                    <option value="date_added">По дате добавления</option>
-                    <option value="likes">По кол-ву лайков</option>
-                    <option value="rating">По рейтингу</option>
-                  </select>
+          <div className="space-y-5">
+            {(listInfo.items_count > 0 || feed.query.size > 0) && (
+              <ListFilters list={listInfo} query={feed.query} onChange={feed.changeQuery} />
+            )}
+            <div
+              aria-busy={feed.isUpdating || (!feed.data && !feed.error)}
+              inert={feed.isUpdating}
+              className={
+                feed.isUpdating
+                  ? "opacity-60 transition-opacity delay-200 motion-reduce:duration-0"
+                  : undefined
+              }
+            >
+              {feed.error ? (
+                <LoadError message={feed.error} onRetry={feed.retry} />
+              ) : !feed.data ? (
+                <div className="space-y-5">
+                  <Skeleton className="h-80 w-full sm:h-[400px]" />
+                  <Skeleton className="h-80 w-full sm:h-[400px]" />
                 </div>
-
-                <div className="border-border border-t" />
-
-                <Button
-                  size="lg"
-                  variant="ghost"
-                  className="w-full justify-between px-0 hover:bg-muted/0 dark:hover:bg-muted/0"
-                  onClick={() => setIsFiltersExpanded((current) => !current)}
-                >
-                  <span>Фильтрация</span>
-                  {isFiltersExpanded ? <ChevronUp /> : <ChevronDown />}
-                </Button>
-
-                {isFiltersExpanded ? (
-                  <>
-                    {sourceTypeOptions.length > 1 ? (
-                      <div className="space-y-2">
-                        <p className="text-sm font-medium">Тип (source_type)</p>
-                        <div className="flex flex-wrap gap-2">
-                          {sourceTypeOptions.map((sourceType) => (
-                            <Button
-                              key={sourceType}
-                              size="sm"
-                              variant={selectedSourceType === sourceType ? "default" : "outline"}
-                              onClick={() => handleSourceTypeChange(sourceType)}
-                            >
-                              {SOURCE_TYPE_LABELS[sourceType]}
-                            </Button>
-                          ))}
+              ) : feed.data.total ? (
+                <Virtuoso
+                  key={feed.data.path}
+                  useWindowScroll
+                  totalCount={feed.data.total}
+                  defaultItemHeight={420}
+                  increaseViewportBy={600}
+                  rangeChanged={feed.onRangeChange}
+                  itemContent={(index) => {
+                    const item = feed.getItem(index);
+                    if (!item)
+                      return (
+                        <div className="h-[420px] pb-5">
+                          {feed.batchError ? (
+                            <LoadError message={feed.batchError} onRetry={feed.retry} />
+                          ) : (
+                            <Skeleton className="size-full" />
+                          )}
                         </div>
-                        {!selectedSourceType ? (
-                          <p className="text-muted-foreground text-xs">
-                            Сначала выберите тип, чтобы открыть фильтры тегов.
-                          </p>
-                        ) : null}
+                      );
+                    const previous = feed.getItem(index - 1);
+                    const showDivider =
+                      seenId &&
+                      !feed.query.has("sort") &&
+                      item.id <= seenId &&
+                      previous &&
+                      previous.id > seenId;
+                    const author =
+                      item.added_by_user_id === currentUserId
+                        ? currentUsername
+                        : feed.authors[item.added_by_user_id];
+                    return (
+                      <div key={item.id} ref={observeItem} data-item-id={item.id} className="pb-5">
+                        {showDivider && (
+                          <div className="text-muted-foreground border-t border-dashed pt-2 pb-5 text-center text-sm">
+                            Уже видели
+                          </div>
+                        )}
+                        <ListItemCard
+                          item={item}
+                          addedByLabel={author ? `@${author}` : ""}
+                          isAuthenticated={isAuthenticated}
+                          canNotify={Boolean(isAuthenticated && listInfo.can_add)}
+                          isNotifying={notifyingItemIds.has(item.id)}
+                          canDelete={Boolean(
+                            isAuthenticated &&
+                              currentUserId &&
+                              (isOwnList || currentUserId === item.added_by_user_id),
+                          )}
+                          onVote={handleVote}
+                          onOpenVotes={openVotes}
+                          onNotifyAll={handleNotifyAll}
+                          onOpenNotifySelect={handleOpenNotifyRecipientsModal}
+                          onAddToMyList={openAddToMyList}
+                          onDelete={handleDeleteItem}
+                        />
                       </div>
-                    ) : null}
-
-                    {effectiveSourceType ? (
-                      <>
-                        <div className="space-y-2">
-                          <div className="flex items-center gap-2">
-                            <p className="text-sm font-medium">Теги по игрокам</p>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setPlayerTagMode((current) => (current === "and" ? "or" : "and"))}
-                            >
-                              {playerTagMode.toUpperCase()}
-                            </Button>
-                          </div>
-
-                          {availablePlayerTags.length > 0 ? (
-                            <div className="flex flex-wrap gap-2">
-                              {availablePlayerTags.map((tag) => {
-                                const isSelected = selectedPlayerTags.some(
-                                  (currentTag) => normalizeTag(currentTag) === normalizeTag(tag),
-                                );
-                                return (
-                                  <Button
-                                    key={tag}
-                                    size="sm"
-                                    variant={isSelected ? "default" : "outline"}
-                                    onClick={() => toggleTagSelection(tag, setSelectedPlayerTags)}
-                                  >
-                                    {tag}
-                                  </Button>
-                                );
-                              })}
-                            </div>
-                          ) : (
-                            <p className="text-muted-foreground text-xs">Теги не найдены.</p>
-                          )}
-                        </div>
-
-                        <div className="space-y-2">
-                          <div className="flex items-center gap-2">
-                            <p className="text-sm font-medium">Жанры</p>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setGenreTagMode((current) => (current === "and" ? "or" : "and"))}
-                            >
-                              {genreTagMode.toUpperCase()}
-                            </Button>
-                          </div>
-
-                          {availableGenreTags.length > 0 ? (
-                            <div className="flex flex-wrap gap-2">
-                              {availableGenreTags.map((tag) => {
-                                const isSelected = selectedGenreTags.some(
-                                  (currentTag) => normalizeTag(currentTag) === normalizeTag(tag),
-                                );
-                                return (
-                                  <Button
-                                    key={tag}
-                                    size="sm"
-                                    variant={isSelected ? "default" : "outline"}
-                                    onClick={() => toggleTagSelection(tag, setSelectedGenreTags)}
-                                  >
-                                    {tag}
-                                  </Button>
-                                );
-                              })}
-                            </div>
-                          ) : (
-                            <p className="text-muted-foreground text-xs">Теги не найдены.</p>
-                          )}
-                        </div>
-                      </>
-                    ) : null}
-                  </>
-                ) : null}
-              </CardContent>
-            </Card>
-          ) : null}
-
-          {error ? <p className="text-destructive text-sm">{error}</p> : null}
-
-          {sortedItems.length > 0
-            ? sortedItems.map((item, index) => (
-                <Fragment key={item.id}>
-                  {showSeenDivider && index === firstSeenItemIndex ? (
-                    <div className="relative py-2">
-                      <div className="border-border border-t border-dashed" />
-                      <span className="bg-background text-muted-foreground absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 px-3 text-xs font-medium whitespace-nowrap">
-                        Уже видели
-                      </span>
-                    </div>
-                  ) : null}
-
-                  <ListItemCard
-                    item={item}
-                    addedByLabel={addedByUsernames[item.added_by_user_id]
-                      ? `@${addedByUsernames[item.added_by_user_id]}`
-                      : item.added_by_user_id}
-                    isAuthenticated={isAuthenticated}
-                    canNotify={Boolean(isAuthenticated && listInfo?.can_add)}
-                    isNotifying={notifyingItemIds.has(item.id)}
-                    canDelete={Boolean(
-                      isAuthenticated
-                      && currentUserId
-                      && (isOwnList || currentUserId === item.added_by_user_id),
-                    )}
-                    onVote={handleVote}
-                    onOpenVotes={openVotes}
-                    onNotifyAll={handleNotifyAll}
-                    onOpenNotifySelect={handleOpenNotifyRecipientsModal}
-                    onAddToMyList={openAddToMyList}
-                    onDelete={handleDeleteItem}
-                  />
-                </Fragment>
-              ))
-            : items.length > 0 ? (
-              <Card>
-                <CardContent className="text-muted-foreground py-6 text-sm">
-                  По текущим фильтрам элементов не найдено.
-                </CardContent>
-              </Card>
-            ) : null}
+                    );
+                  }}
+                />
+              ) : (
+                <div className="flex flex-wrap items-center gap-3 py-6 text-sm text-muted-foreground">
+                  {listInfo.items_count === 0 ? (
+                    "В списке пока нет записей."
+                  ) : (
+                    <>
+                      По этим фильтрам ничего не найдено.
+                      <Button variant="outline" onClick={() => feed.changeQuery(new URLSearchParams())}>
+                        Сбросить фильтры
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
 
           {notifyToast ? (
             <div
               className={[
                 "fixed right-4 bottom-4 z-50 rounded-xl border px-4 py-2 text-sm shadow-lg",
                 notifyToast.type === "success"
-                  ? "border-emerald-500/40 bg-emerald-600/90 text-emerald-50"
-                  : "border-red-500/40 bg-red-600/90 text-red-50",
+                  ? "border-success/35 bg-popover text-success"
+                  : "border-destructive/35 bg-popover text-destructive",
               ].join(" ")}
             >
               {notifyToast.message}
@@ -1248,11 +934,9 @@ export function ListDetailsPage() {
           ) : null}
         </>
       ) : (
-        <Card>
-          <CardContent className="text-destructive py-6 text-sm">
-            {error ?? "Список не найден"}
-          </CardContent>
-        </Card>
+        <p role="alert" className="text-destructive">
+          {error ?? "Список не найден"}
+        </p>
       )}
 
       <VotersModal
@@ -1265,8 +949,10 @@ export function ListDetailsPage() {
       <AddToMyListModal
         isOpen={addTargetItem !== null}
         title={addTargetItem?.metadata?.name ?? ""}
-        lists={[...myLists.filter((list) => list.id !== listId)]}
-        selectedListId={selectedListId}
+        lists={targetLists}
+        loading={loadingLists}
+        error={listError ?? error}
+        selectedListId={targetId}
         isSubmitting={isAddingToList}
         onSelect={setSelectedListId}
         onSubmit={() => void handleAddToMyList()}
@@ -1294,7 +980,6 @@ export function ListDetailsPage() {
       {isRenameModalOpen && listInfo ? (
         <ListNameModal
           title="Переименовать список"
-          description="Укажите новое название."
           submitLabel="Сохранить"
           initialName={listInfo.name}
           isSubmitting={isListActionPending}

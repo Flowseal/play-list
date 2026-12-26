@@ -1,12 +1,7 @@
+import { ActionMenu } from "@/components/ui/ActionMenu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getPublicProfilePath } from "@/routes";
@@ -20,88 +15,46 @@ import type {
   UserProfile,
   VoteUser,
 } from "@/types/api";
-import { Bell, Copy, ThumbsDown, ThumbsUp, Trash2, Users, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  ArrowUpRight,
+  Bell,
+  Check,
+  Copy,
+  ListPlus,
+  ThumbsDown,
+  ThumbsUp,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
+import { type ReactNode } from "react";
+import { ItemPreview, SteamReviews } from "./ItemPreview";
+import { Dialog } from "radix-ui";
 import { Link, useNavigate } from "react-router";
 
-type ResolvedType = "steam" | "modpack" | "other";
 export type MemberDraft = { can_add: boolean };
 
-export const buildMemberDrafts = (members: ListMember[]): Record<string, MemberDraft> =>
-  Object.fromEntries(
-    members.map((member) => [
-      member.user_id,
-      {
-        can_add: member.can_add,
-      },
-    ]),
-  );
-
-const resolveItemType = (url: string): ResolvedType => {
-  if (url.startsWith("https://store.steampowered.com/app/")) {
-    return "steam";
-  }
-  if (url.startsWith("https://www.curseforge.com/minecraft/modpacks/")) {
-    return "modpack";
-  }
-  return "other";
-};
-
-const formatDownloads = (downloads: number | null): string => {
-  if (downloads === null) {
-    return "-";
-  }
-
-  return new Intl.NumberFormat("ru-RU").format(downloads);
-};
-
-const getSteamReviewBadge = (percent: number | null) => {
-  if (percent === null) {
-    return (
-      <Badge className="border-zinc-500/40 bg-zinc-500/10 text-zinc-300">
-        Отзывы: -
-      </Badge>
-    );
-  }
-
-  if (percent <= 39) {
-    return (
-      <Badge className="border-red-500/40 bg-red-600/85 text-red-50">
-        Отзывы: {`${percent}%`}
-      </Badge>
-    );
-  }
-
-  if (percent <= 69) {
-    return (
-      <Badge className="border-orange-500/40 bg-orange-500/85 text-orange-50">
-        Отзывы: {`${percent}%`}
-      </Badge>
-    );
-  }
-
-  if (percent <= 79) {
-    return (
-      <Badge className="border-lime-400/40 bg-lime-300/80 text-lime-950">
-        Отзывы: {`${percent}%`}
-      </Badge>
-    );
-  }
-
-  if (percent <= 94) {
-    return (
-      <Badge className="border-emerald-500/40 bg-emerald-600/85 text-emerald-50">
-        Отзывы: {`${percent}%`}
-      </Badge>
-    );
-  }
-
+function ListDialog({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   return (
-    <Badge className="border-0 bg-gradient-to-r from-emerald-300 via-emerald-400 to-green-500 text-emerald-950 shadow-md shadow-emerald-900/20">
-      Отзывы: {`${percent}%`}
-    </Badge>
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-overlay" />
+        <Dialog.Content
+          asChild
+          aria-describedby={undefined}
+          className="fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto"
+        >
+          {children}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
-};
+}
 
 export function VotersModal({
   isOpen,
@@ -121,10 +74,10 @@ export function VotersModal({
   }
 
   return (
-    <div className="bg-background/80 fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-      <Card className="w-full max-w-xl">
+    <ListDialog onClose={onClose}>
+      <Card className="max-w-xl">
         <CardHeader>
-          <CardTitle>Кто голосовал</CardTitle>
+          <Dialog.Title className="text-lg font-semibold">Кто голосовал</Dialog.Title>
         </CardHeader>
         <CardContent className="space-y-4">
           {isLoading ? (
@@ -136,36 +89,39 @@ export function VotersModal({
             </>
           ) : (
             <>
-              {data && [data.likes, data.dislikes].map((list, index) => (
-                <div key={index}>
-                  <p className="mb-1 text-sm font-medium">{index === 0 ? "Лайкнули" : "Дизлайкнули"}</p>
-                  {list.length > 0 ? (
-                    <div className="flex flex-wrap gap-2 text-sm">
-                      {list.map((user) => (
-                        <Button
-                          key={user.id}
-                          variant="outline"
-                          className="cursor-pointer"
-                          onClick={() => navigate(getPublicProfilePath(user.id))}
-                        >
-                          @{user.username}
-                        </Button>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-muted-foreground text-sm">-</p>
-                  )}
-                </div>
-              ))}
+              {data &&
+                [data.likes, data.dislikes].map((list, index) => (
+                  <div key={index}>
+                    <p className="mb-1 text-sm font-medium">{index === 0 ? "Лайкнули" : "Дизлайкнули"}</p>
+                    {list.length > 0 ? (
+                      <div className="flex flex-wrap gap-2 text-sm">
+                        {list.map((user) => (
+                          <Button
+                            key={user.id}
+                            variant="outline"
+                            className="cursor-pointer"
+                            onClick={() => navigate(getPublicProfilePath(user.id))}
+                          >
+                            @{user.username}
+                          </Button>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-muted-foreground text-sm">-</p>
+                    )}
+                  </div>
+                ))}
             </>
           )}
 
           <div className="flex justify-end">
-            <Button variant="outline" onClick={onClose}>Закрыть</Button>
+            <Button variant="outline" onClick={onClose}>
+              Закрыть
+            </Button>
           </div>
         </CardContent>
       </Card>
-    </div>
+    </ListDialog>
   );
 }
 
@@ -173,6 +129,8 @@ export function AddToMyListModal({
   isOpen,
   title,
   lists,
+  loading,
+  error,
   selectedListId,
   isSubmitting,
   onSelect,
@@ -182,6 +140,8 @@ export function AddToMyListModal({
   isOpen: boolean;
   title: string;
   lists: ListSummary[];
+  loading: boolean;
+  error: string | null;
   selectedListId: string;
   isSubmitting: boolean;
   onSelect: (value: string) => void;
@@ -193,14 +153,21 @@ export function AddToMyListModal({
   }
 
   return (
-    <div className="bg-background/80 fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-      <Card className="w-full max-w-xl">
+    <ListDialog onClose={onClose}>
+      <Card className="max-w-xl">
         <CardHeader>
-          <CardTitle>Добавить в мой список</CardTitle>
+          <Dialog.Title className="text-lg font-semibold">Добавить в мой список</Dialog.Title>
           <CardDescription>{title}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {lists.length === 0 ? (
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          {loading ? (
+            <Skeleton className="h-14 w-full" />
+          ) : lists.length === 0 ? (
             <p className="text-muted-foreground text-sm">Нет доступных списков.</p>
           ) : (
             <div className="grid gap-2">
@@ -209,12 +176,8 @@ export function AddToMyListModal({
                   key={list.id}
                   type="button"
                   onClick={() => onSelect(list.id)}
-                  className={[
-                    "rounded-xl border px-3 py-2 text-left text-sm transition-colors",
-                    selectedListId === list.id
-                      ? "border-primary bg-primary/10"
-                      : "border-border hover:bg-muted",
-                  ].join(" ")}
+                  aria-pressed={selectedListId === list.id}
+                  className="rounded-lg px-3 py-2 text-left text-sm wrap-anywhere hover:bg-muted aria-pressed:bg-secondary aria-pressed:ring-1 aria-pressed:ring-primary"
                 >
                   {list.name}
                 </button>
@@ -223,17 +186,19 @@ export function AddToMyListModal({
           )}
 
           <div className="flex items-center justify-end gap-2">
-            <Button variant="outline" onClick={onClose}>Отмена</Button>
+            <Button variant="outline" onClick={onClose}>
+              Отмена
+            </Button>
             <Button
               onClick={onSubmit}
-              disabled={lists.length === 0 || !selectedListId || isSubmitting}
+              disabled={loading || lists.length === 0 || !selectedListId || isSubmitting}
             >
               {isSubmitting ? "Добавляем..." : "Добавить"}
             </Button>
           </div>
         </CardContent>
       </Card>
-    </div>
+    </ListDialog>
   );
 }
 
@@ -251,20 +216,20 @@ export function InviteAuthRequiredModal({
   }
 
   return (
-    <div className="bg-background/80 fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-      <Card className="w-full max-w-lg">
+    <ListDialog onClose={onClose}>
+      <Card className="max-w-lg">
         <CardHeader>
-          <CardTitle>Приглашение в список</CardTitle>
-          <CardDescription>
-            Вас пригласили в совместный список, авторизуйтесь чтобы вступить.
-          </CardDescription>
+          <Dialog.Title className="text-lg font-semibold">Приглашение в список</Dialog.Title>
+          <CardDescription>Войдите, чтобы присоединиться к списку.</CardDescription>
         </CardHeader>
         <CardContent className="flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose}>Позже</Button>
+          <Button variant="outline" onClick={onClose}>
+            Позже
+          </Button>
           <Button onClick={onAuth}>Авторизоваться</Button>
         </CardContent>
       </Card>
-    </div>
+    </ListDialog>
   );
 }
 
@@ -302,13 +267,10 @@ export function NotifyRecipientsModal({
   const selectedIds = new Set(selectedUsers.map((user) => user.id));
 
   return (
-    <div className="bg-background/80 fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-      <Card className="w-full max-w-2xl">
+    <ListDialog onClose={onClose}>
+      <Card className="max-w-2xl">
         <CardHeader>
-          <CardTitle>Кому отправить уведомление</CardTitle>
-          <CardDescription>
-            Выберите конкретных пользователей для рассылки.
-          </CardDescription>
+          <Dialog.Title className="text-lg font-semibold">Кому отправить уведомление</Dialog.Title>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
@@ -348,7 +310,7 @@ export function NotifyRecipientsModal({
                 {searchUsers.map((user) => (
                   <div
                     key={user.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2"
+                    className="flex items-center justify-between gap-2 rounded-lg bg-muted/60 px-3 py-2"
                   >
                     <p className="text-sm">@{user.username}</p>
                     <Button
@@ -387,98 +349,16 @@ export function NotifyRecipientsModal({
           </div>
 
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={onClose}>Отмена</Button>
-            <Button
-              disabled={selectedUsers.length === 0 || isSubmitting}
-              onClick={() => void onSubmit()}
-            >
+            <Button variant="outline" onClick={onClose}>
+              Отмена
+            </Button>
+            <Button disabled={selectedUsers.length === 0 || isSubmitting} onClick={() => void onSubmit()}>
               {isSubmitting ? "Отправляем..." : "Отправить"}
             </Button>
           </div>
         </CardContent>
       </Card>
-    </div>
-  );
-}
-
-function SourcePreview({
-  type,
-  images,
-  isHover,
-  onHoverChange,
-}: {
-  type: ResolvedType;
-  images: string[];
-  isHover: boolean;
-  onHoverChange: (nextValue: boolean) => void;
-}) {
-  const [activeSlide, setActiveSlide] = useState(0);
-
-  useEffect(() => {
-    if (!isHover || images.length <= 1) {
-      setActiveSlide(0);
-      return;
-    }
-
-    let nextIndex = 1;
-    setActiveSlide(nextIndex);
-
-    const intervalId = window.setInterval(() => {
-      nextIndex = nextIndex + 1 >= images.length ? 1 : nextIndex + 1;
-      setActiveSlide(nextIndex);
-    }, 1400);
-
-    return () => {
-      window.clearInterval(intervalId);
-    };
-  }, [images, isHover]);
-
-  const palettes: Record<ResolvedType, string[]> = {
-    steam: [
-      "from-slate-900 via-slate-700 to-slate-500",
-      "from-zinc-900 via-slate-600 to-slate-400",
-      "from-neutral-900 via-zinc-600 to-zinc-400",
-    ],
-    modpack: [
-      "from-emerald-900 via-emerald-700 to-emerald-500",
-      "from-lime-900 via-green-700 to-lime-500",
-      "from-green-900 via-emerald-600 to-teal-500",
-    ],
-    other: [
-      "from-stone-900 via-stone-700 to-stone-500",
-      "from-gray-900 via-gray-700 to-gray-500",
-      "from-zinc-900 via-zinc-700 to-zinc-500",
-    ],
-  };
-
-  return (
-    <div
-      className="relative h-full w-full overflow-hidden"
-      onMouseEnter={() => onHoverChange(true)}
-      onMouseLeave={() => onHoverChange(false)}
-    >
-      {images.length > 0
-        ? images.map((image, index) => (
-            <img
-              key={`${image}-${index}`}
-              src={image}
-              className={[
-                "absolute inset-0 h-full w-full object-cover transition-opacity duration-500",
-                index === activeSlide ? "opacity-100" : "opacity-0",
-              ].join(" ")}
-            />
-          ))
-        : palettes[type].map((palette, index) => (
-            <div
-              key={palette}
-              className={[
-                "absolute inset-0 bg-gradient-to-br transition-opacity duration-500",
-                palette,
-                index === activeSlide ? "opacity-100" : "opacity-0",
-              ].join(" ")}
-            />
-          ))}
-    </div>
+    </ListDialog>
   );
 }
 
@@ -511,181 +391,174 @@ export function ListItemCard({
   onAddToMyList: (item: ListItem) => void;
   onDelete: (item: ListItem) => Promise<void>;
 }) {
-  const [isPreviewHover, setIsPreviewHover] = useState(false);
-  const [isDeleteArmed, setIsDeleteArmed] = useState(false);
-  const [isNotifyMenuOpen, setIsNotifyMenuOpen] = useState(false);
-  const name = item.metadata?.name ?? "...";
-  const resolvedType = item.metadata?.source_type ?? resolveItemType(item.url);
-  const tags = item.metadata?.tags.length ? item.metadata.tags : ["Unknown"];
-  const description = item.metadata?.description ?? "Метаданные загружаются.";
-  const steamReviews = item.metadata?.steam_reviews_percent ?? null;
-  const modpackDownloads = item.metadata?.modpack_downloads ?? null;
-  const modpackMinecraftVersion = item.metadata?.modpack_minecraft_version ?? null;
-  const backgroundImage = item.metadata?.background_img ?? null;
-  const images = item.metadata?.images ?? [];
+  const meta = item.metadata;
+  const name = meta?.name || item.url;
+  const isSteam = meta?.source_type === "steam";
+  const percent = meta?.steam_reviews_percent;
+  const tags = meta?.tags.filter((tag) => tag !== "Unknown") ?? [];
+  const images = meta?.images ?? [];
+  const actions = [
+    ...(canNotify
+      ? [
+          { label: "Уведомить всех", icon: Bell, onSelect: () => void onNotifyAll?.(item) },
+          { label: "Выбрать получателей", icon: Users, onSelect: () => onOpenNotifySelect?.(item) },
+        ]
+      : []),
+    ...(canDelete
+      ? [
+          {
+            label: "Удалить из списка",
+            icon: Trash2,
+            destructive: true,
+            onSelect: () => {
+              if (window.confirm(`Удалить «${name}» из списка?`)) void onDelete(item);
+            },
+          },
+        ]
+      : []),
+  ];
 
   return (
-    <Card className="relative h-[400px] w-full overflow-hidden gap-0 py-0">
-      {canNotify || canDelete ? (
-        <div className="absolute top-3 right-3 z-20 flex items-center gap-2">
-          {canNotify ? (
-            <div className="relative">
-              <Button
-                size="icon"
-                variant="outline"
-                disabled={isNotifying}
-                onClick={() => setIsNotifyMenuOpen((current) => !current)}
+    <article className="@container relative isolate min-w-0 overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-border">
+      {meta?.background_img && (
+        <img
+          src={meta.background_img}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="pointer-events-none absolute inset-0 -z-10 size-full object-cover item-backdrop motion-safe:transition-opacity motion-safe:duration-500"
+        />
+      )}
+      <div className="item-layout">
+        <ItemPreview images={images} name={name} url={item.url} />
+        <div className="flex min-w-0 items-start justify-between gap-1 px-4 pt-4 @xl:px-5 @xl:pt-5">
+          <div className="min-w-0 space-y-1.5">
+            <h2 className="text-base leading-snug font-semibold @xl:line-clamp-2 @xl:text-xl">
+              <a
+                href={item.url}
+                target="_blank"
+                rel="noreferrer"
+                className="underline-offset-4 hover:underline"
               >
-                <Bell />
-              </Button>
-
-              {isNotifyMenuOpen ? (
-                <div className="bg-card absolute top-full right-0 mt-1 grid min-w-44 gap-1 rounded-lg border p-1 shadow-lg">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="justify-start"
-                    disabled={isNotifying}
-                    onClick={() => {
-                      setIsNotifyMenuOpen(false);
-                      if (onNotifyAll) {
-                        void onNotifyAll(item);
-                      }
-                    }}
-                  >
-                    Всем
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="justify-start"
-                    disabled={isNotifying}
-                    onClick={() => {
-                      setIsNotifyMenuOpen(false);
-                      onOpenNotifySelect?.(item);
-                    }}
-                  >
-                    Выбрать...
-                  </Button>
-                </div>
-              ) : null}
+                {name} <ArrowUpRight className="text-muted-foreground inline size-4" />
+              </a>
+            </h2>
+            <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem]">
+              {isSteam ? <span>Steam</span> : meta?.source_type === "modpack" && <span>CurseForge</span>}
+              {addedByLabel && (
+                <Link to={getPublicProfilePath(item.added_by_user_id)} className="truncate hover:underline">
+                  {addedByLabel}
+                </Link>
+              )}
+              <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleDateString("ru-RU")}</time>
             </div>
-          ) : null}
-
-          {canDelete ? (
-            <Button
-              size="icon"
-              variant={isDeleteArmed ? "destructive" : "outline"}
-              onClick={() => {
-                if (!isDeleteArmed) {
-                  setIsDeleteArmed(true);
-                  return;
-                }
-                void onDelete(item);
-              }}
-            >
-              {isDeleteArmed ? <Trash2 /> : <X />}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-
-      {backgroundImage ? (
-        <div
-          className={[
-            "pointer-events-none absolute inset-0 z-0 transition-opacity duration-500",
-            isPreviewHover ? "opacity-10" : "opacity-5",
-          ].join(" ")}
-        >
-          <img src={backgroundImage} className="h-full w-full object-cover" />
-        </div>
-      ) : null}
-
-      <div
-        className={[
-          "relative z-10 grid h-full transition-[grid-template-columns] duration-400",
-          isPreviewHover && images.length > 1 ? "md:grid-cols-[710px_1fr]" : "md:grid-cols-[280px_1fr]",
-        ].join(" ")}
-      >
-        <Link to={item.url} target="_blank" rel="noreferrer" className="block h-full">
-          <SourcePreview
-            type={resolvedType}
-            images={images}
-            isHover={isPreviewHover}
-            onHoverChange={setIsPreviewHover}
-          />
-        </Link>
-
-        <div className="flex h-full min-h-0 flex-col justify-between p-5">
-          <div className="min-h-0 space-y-3 overflow-hidden">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold">{name}</span>
-              <Badge variant="secondary">
-                {resolvedType === "steam"
-                  ? "Steam"
-                  : resolvedType === "modpack"
-                    ? "Modpack"
-                    : "Источник"}
-              </Badge>
-              <span className="text-muted-foreground text-xs">
-                Добавлен {new Date(item.created_at).toLocaleDateString()}
-              </span>
-              <Badge variant="outline">Добавил {addedByLabel}</Badge>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              {resolvedType === "steam" ? getSteamReviewBadge(steamReviews) : null}
-
-              {resolvedType === "modpack" ? (
-                <>
-                  {modpackMinecraftVersion ? (
-                    <Badge variant="outline">Minecraft: {modpackMinecraftVersion}</Badge>
-                  ) : null}
-                  <Badge variant="outline">Скачивания: {formatDownloads(modpackDownloads)}</Badge>
-                </>
-              ) : null}
-
-              {tags.map((tag) => (
-                <Badge key={`${item.id}-${tag}`} variant="secondary">{tag}</Badge>
-              ))}
-            </div>
-
-            <p className="overflow-hidden text-sm leading-6 [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:5]">
-              {description}
-            </p>
-          </div>
-          
-          {!!showActions && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Button
-                variant={item.current_vote === "like" ? null : "outline"}
-                onClick={() => void onVote(item, "like")}
-                className={item.current_vote === "like" && "bg-green-600/80" || ""}
-              >
-                <ThumbsUp /> ({item.likes})
-              </Button>
-              <Button
-                variant={item.current_vote === "dislike" ? "destructive" : "outline"}
-                onClick={() => void onVote(item, "dislike")}
-              >
-                <ThumbsDown /> ({item.dislikes})
-              </Button>
-              <Button variant="outline" onClick={() => void onOpenVotes(item)}>
-                Голоса
-                <Users />
-              </Button>
-
-              {!!isAuthenticated && (
-                <Button variant="outline" className="ml-auto" onClick={() => onAddToMyList(item)}>
-                  Добавить в другой список
-                </Button>
+            <div className="flex flex-wrap gap-x-3 gap-y-1 text-[0.8125rem] font-medium">
+              {isSteam && <SteamReviews percent={percent ?? null} />}
+              {meta?.modpack_minecraft_version && <span>Minecraft {meta.modpack_minecraft_version}</span>}
+              {meta?.modpack_downloads != null && (
+                <span>Загрузок: {meta.modpack_downloads.toLocaleString("ru")}</span>
               )}
             </div>
+          </div>
+          {actions.length > 0 && (
+            <ActionMenu
+              label={`Действия с записью «${name}»`}
+              disabled={isNotifying}
+              actions={actions}
+              className="-mt-1.5 -mr-1.5"
+            />
           )}
         </div>
+
+        <div className="col-span-full min-h-0 min-w-0 space-y-3 overflow-hidden px-4 @xl:col-span-1 @xl:px-5">
+          {meta?.description && (
+            <p className="line-clamp-5 text-sm leading-6 wrap-anywhere">{meta.description}</p>
+          )}
+          {tags.length > 0 && (
+            <p className="text-muted-foreground line-clamp-2 text-[0.8125rem] wrap-anywhere">
+              {tags.join(", ")}
+            </p>
+          )}
+        </div>
+        {showActions && (
+          <div className="@container/actions col-span-full flex min-w-0 flex-wrap items-center gap-1 self-end px-3 @xl:col-span-1 @xl:px-4 @xl:pb-5">
+            <Button
+              variant={item.current_vote === "like" ? "secondary" : "ghost"}
+              aria-pressed={item.current_vote === "like"}
+              aria-label={`Нравится: ${item.likes}`}
+              className="px-2 tabular-nums aria-pressed:text-success"
+              onClick={() => void onVote(item, "like")}
+            >
+              <ThumbsUp />
+              {item.likes}
+            </Button>
+            <Button
+              variant={item.current_vote === "dislike" ? "destructive" : "ghost"}
+              aria-pressed={item.current_vote === "dislike"}
+              aria-label={`Не нравится: ${item.dislikes}`}
+              className="px-2 tabular-nums"
+              onClick={() => void onVote(item, "dislike")}
+            >
+              <ThumbsDown />
+              {item.dislikes}
+            </Button>
+            <Button variant="ghost" onClick={() => void onOpenVotes(item)} aria-label="Голоса" title="Голоса">
+              <Users />
+              <span className="hidden @min-[25rem]/actions:inline">Голоса</span>
+            </Button>
+            {isAuthenticated && (
+              <Button
+                variant="outline"
+                className="ml-auto"
+                onClick={() => onAddToMyList(item)}
+                aria-label="Добавить в другой список"
+                title="Добавить в другой список"
+              >
+                <ListPlus />
+                <span className="hidden @min-[25rem]/actions:inline">В другой список</span>
+              </Button>
+            )}
+          </div>
+        )}
       </div>
-    </Card>
+    </article>
   );
+}
+
+function AddPermission({
+  checked,
+  onChange,
+  label = "Может добавлять",
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label?: string;
+}) {
+  return (
+    <label className="inline-flex min-h-8 w-fit cursor-pointer items-center gap-2 text-sm">
+      <span className="relative flex size-4 shrink-0">
+        <input
+          type="checkbox"
+          className="peer size-full cursor-pointer appearance-none rounded-[5px] border border-muted-foreground bg-background checked:border-primary checked:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring forced-colors:appearance-auto"
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        <Check
+          aria-hidden
+          className="pointer-events-none absolute inset-px hidden size-3.5 text-primary-foreground peer-checked:block forced-colors:invisible"
+          strokeWidth={3}
+        />
+      </span>
+      {label}
+    </label>
+  );
+}
+
+function inviteRights(invite: InviteLink) {
+  if (invite.can_add && invite.can_remove) return "Можно добавлять и удалять записи";
+  if (invite.can_add) return "Можно добавлять записи";
+  if (invite.can_remove) return "Можно удалять записи";
+  return "Только просмотр";
 }
 
 export function AccessSettingsModal({
@@ -756,231 +629,156 @@ export function AccessSettingsModal({
   }
 
   return (
-    <div className="bg-background/80 fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-      <Card className="w-full max-w-4xl">
+    <ListDialog onClose={onClose}>
+      <Card className="max-w-2xl">
         <CardHeader>
-          <CardTitle>Управление доступами</CardTitle>
-          <CardDescription>
-            Выдавайте права конкретным пользователям и создавайте многоразовые ссылки-приглашения.
-          </CardDescription>
+          <Dialog.Title className="text-xl font-semibold">Управление доступом</Dialog.Title>
         </CardHeader>
-
-        <CardContent className="grid max-h-[75vh] gap-5 overflow-y-auto">
+        <CardContent className="grid min-w-0 gap-5">
           {isLoading ? (
-            <>
-              <Skeleton className="h-20 w-full" />
-              <Skeleton className="h-20 w-full" />
-              <Skeleton className="h-20 w-full" />
-            </>
+            <div className="grid gap-5" aria-busy>
+              <Skeleton className="h-28" />
+              <Skeleton className="h-20" />
+              <Skeleton className="h-40" />
+            </div>
           ) : (
             <>
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Добавить пользователя</CardTitle>
-                  <CardDescription>
-                    Найдите пользователя по имени и назначьте ему права доступа.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="flex flex-col gap-2 md:flex-row">
-                    <Input
-                      value={searchUsersQuery}
-                      onChange={(event) => onSearchUsersQueryChange(event.target.value)}
-                      placeholder="Введите username"
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") {
-                          event.preventDefault();
-                          void onSearchUsers();
-                        }
-                      }}
-                    />
+              <section aria-label="Добавить пользователя" className="grid min-w-0 gap-2">
+                <label htmlFor="access-username" className="font-semibold">
+                  Добавить пользователя
+                </label>
+                <form
+                  className="flex gap-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void onSearchUsers();
+                  }}
+                >
+                  <Input
+                    id="access-username"
+                    value={searchUsersQuery}
+                    onChange={(event) => onSearchUsersQueryChange(event.target.value)}
+                    placeholder="Имя пользователя"
+                  />
+                  <Button type="submit" variant="outline" disabled={isSearchingUsers}>
+                    {isSearchingUsers ? "Ищем…" : "Найти"}
+                  </Button>
+                </form>
+                <AddPermission checked={shareCanAdd} onChange={onShareCanAddChange} />
+                {searchResults.map((user) => (
+                  <div key={user.id} className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium wrap-anywhere">@{user.username}</span>
                     <Button
-                      variant="outline"
-                      disabled={isSearchingUsers}
-                      onClick={() => void onSearchUsers()}
+                      size="sm"
+                      disabled={isSharingUserId === user.id}
+                      onClick={() => void onShareWithUser(user)}
                     >
-                      {isSearchingUsers ? "Ищем..." : "Найти"}
+                      {isSharingUserId === user.id ? "Добавляем…" : "Выдать доступ"}
                     </Button>
                   </div>
+                ))}
+              </section>
 
-                  <div className="flex flex-wrap gap-4 rounded-xl border p-3">
-                    <label className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={shareCanAdd}
-                        onChange={(event) => onShareCanAddChange(event.target.checked)}
+              <section aria-label="Пользователи с доступом" className="min-w-0 space-y-3 border-t pt-5">
+                <h3 className="font-semibold">Пользователи с доступом</h3>
+                {sharedMembers.length === 0 && (
+                  <p className="text-muted-foreground">Пока никто не добавлен.</p>
+                )}
+                {sharedMembers.map((member) => {
+                  const profile = profilesById[member.user_id];
+                  const canAdd = memberDrafts[member.user_id]?.can_add ?? member.can_add;
+                  return (
+                    <div key={member.id} className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <div className="mr-auto min-w-0 font-medium wrap-anywhere">
+                        {profile ? (
+                          <Link to={getPublicProfilePath(profile.id)} className="hover:underline">
+                            @{profile.username}
+                          </Link>
+                        ) : (
+                          member.user_id
+                        )}
+                      </div>
+                      <AddPermission
+                        label="Добавлять"
+                        checked={canAdd}
+                        onChange={(value) => onMemberCanAddChange(member.user_id, value)}
                       />
-                      Может добавлять
-                    </label>
-                  </div>
-
-                  {searchResults.length > 0 ? (
-                    <div className="grid gap-2">
-                      {searchResults.map((user) => (
-                        <div
-                          key={user.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2"
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={canAdd === member.can_add || isSavingMemberUserId === member.user_id}
+                          onClick={() => void onSaveMemberRights(member)}
                         >
-                          <div>
-                            <p className="text-sm font-medium">@{user.username}</p>
-                            <p className="text-muted-foreground text-xs">{user.id}</p>
-                          </div>
-                          <Button
-                            size="sm"
-                            disabled={isSharingUserId === user.id}
-                            onClick={() => void onShareWithUser(user)}
-                          >
-                            {isSharingUserId === user.id ? "Добавляем..." : "Выдать доступ"}
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-muted-foreground text-sm">Совпадений пока нет.</p>
-                  )}
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Пользователи с доступом</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  {sharedMembers.length === 0 ? (
-                    <p className="text-muted-foreground text-sm">Пока никто не добавлен.</p>
-                  ) : (
-                    sharedMembers.map((member) => {
-                      const profile = profilesById[member.user_id];
-                      const draft = memberDrafts[member.user_id] ?? {
-                        can_add: member.can_add,
-                      };
-
-                      return (
-                        <div
-                          key={member.id}
-                          className="grid gap-3 rounded-xl border px-3 py-3 md:grid-cols-[1fr_auto_auto] md:items-center"
+                          {isSavingMemberUserId === member.user_id ? "Сохраняем…" : "Сохранить"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          disabled={isRemovingMemberUserId === member.user_id}
+                          onClick={() => void onRemoveSharedUser(member.user_id)}
                         >
-                          <div className="space-y-1">
-                            {profile ? (
-                              <Link
-                                to={getPublicProfilePath(profile.id)}
-                                className="text-sm font-medium hover:underline"
-                              >
-                                @{profile.username}
-                              </Link>
-                            ) : (
-                              <p className="text-sm font-medium">{member.user_id}</p>
-                            )}
-                            <p className="text-muted-foreground text-xs">{member.user_id}</p>
-                          </div>
-
-                          <div className="flex flex-wrap gap-3">
-                            <label className="flex items-center gap-2 text-sm">
-                              <input
-                                type="checkbox"
-                                checked={draft.can_add}
-                                onChange={(event) =>
-                                  onMemberCanAddChange(member.user_id, event.target.checked)
-                                }
-                              />
-                              Добавлять
-                            </label>
-                          </div>
-
-                          <div className="flex gap-2 md:justify-end">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={isSavingMemberUserId === member.user_id}
-                              onClick={() => void onSaveMemberRights(member)}
-                            >
-                              {isSavingMemberUserId === member.user_id ? "Сохраняем..." : "Сохранить"}
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              disabled={isRemovingMemberUserId === member.user_id}
-                              onClick={() => void onRemoveSharedUser(member.user_id)}
-                            >
-                              {isRemovingMemberUserId === member.user_id ? "Удаляем..." : "Удалить"}
-                            </Button>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Invite-ссылки</CardTitle>
-                  <CardDescription>
-                    Ссылки многоразовые. Можно отозвать в любой момент.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="flex flex-wrap items-center gap-3 rounded-xl border p-3">
-                    <label className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={inviteCanAdd}
-                        onChange={(event) => onInviteCanAddChange(event.target.checked)}
-                      />
-                      Может добавлять
-                    </label>
-                    <Button disabled={isCreatingInvite} onClick={() => void onCreateInvite()}>
-                      {isCreatingInvite ? "Создаём..." : "Создать ссылку"}
-                    </Button>
-                  </div>
-
-                  {inviteLinks.length === 0 ? (
-                    <p className="text-muted-foreground text-sm">Ссылок пока нет.</p>
-                  ) : (
-                    <div className="grid gap-2">
-                      {inviteLinks.map((invite) => {
-                        const inviteUrl = createInviteUrl(invite.token);
-                        return (
-                          <div key={invite.id} className="rounded-xl border p-3">
-                            <div className="flex flex-wrap gap-2">
-                              <Badge variant="secondary">
-                                {invite.can_add ? "Добавление" : "Без добавления"}
-                              </Badge>
-                              <Badge variant="secondary">
-                                {invite.can_remove ? "Удаление" : "Без удаления"}
-                              </Badge>
-                            </div>
-
-                            <p className="text-muted-foreground mt-2 break-all text-xs">{inviteUrl}</p>
-
-                            <div className="mt-3 flex flex-wrap gap-2">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => void onCopyInvite(invite)}
-                              >
-                                <Copy />
-                                {copiedInviteId === invite.id ? "Скопировано" : "Копировать"}
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="destructive"
-                                disabled={isDeletingInviteId === invite.id}
-                                onClick={() => void onDeleteInvite(invite.id)}
-                              >
-                                {isDeletingInviteId === invite.id ? "Удаляем..." : "Удалить"}
-                              </Button>
-                            </div>
-                          </div>
-                        );
-                      })}
+                          {isRemovingMemberUserId === member.user_id ? "Удаляем…" : "Удалить"}
+                        </Button>
+                      </div>
                     </div>
-                  )}
-                </CardContent>
-              </Card>
+                  );
+                })}
+              </section>
+
+              <section aria-label="Ссылки-приглашения" className="min-w-0 space-y-3 border-t pt-5">
+                <div className="space-y-1">
+                  <h3 className="font-semibold">Ссылки-приглашения</h3>
+                  <CardDescription>Ссылки действуют, пока вы их не отзовёте.</CardDescription>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <AddPermission checked={inviteCanAdd} onChange={onInviteCanAddChange} />
+                  <Button disabled={isCreatingInvite} onClick={() => void onCreateInvite()}>
+                    {isCreatingInvite ? "Создаём…" : "Создать ссылку"}
+                  </Button>
+                </div>
+                {inviteLinks.map((invite, index) => {
+                  const copied = copiedInviteId === invite.id;
+                  return (
+                    <div key={invite.id} className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <label htmlFor={`invite-${invite.id}`} className="text-muted-foreground">
+                          {inviteRights(invite)}
+                        </label>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          disabled={isDeletingInviteId === invite.id}
+                          onClick={() => void onDeleteInvite(invite.id)}
+                        >
+                          {isDeletingInviteId === invite.id ? "Отзываем…" : "Отозвать"}
+                        </Button>
+                      </div>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Input
+                          id={`invite-${invite.id}`}
+                          readOnly
+                          value={createInviteUrl(invite.token)}
+                          className="truncate"
+                          onFocus={(event) => event.currentTarget.select()}
+                        />
+                        <Button
+                          variant="outline"
+                          aria-label={copied ? "Скопировано" : `Копировать ссылку ${index + 1}`}
+                          onClick={() => void onCopyInvite(invite)}
+                        >
+                          {copied ? <Check className="text-success" /> : <Copy />}
+                          <span className="hidden sm:inline">{copied ? "Скопировано" : "Копировать"}</span>
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </section>
             </>
           )}
-
           <div className="flex justify-end">
             <Button variant="outline" onClick={onClose}>
               Закрыть
@@ -988,6 +786,6 @@ export function AccessSettingsModal({
           </div>
         </CardContent>
       </Card>
-    </div>
+    </ListDialog>
   );
 }

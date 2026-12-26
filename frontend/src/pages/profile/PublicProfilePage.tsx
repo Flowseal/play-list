@@ -9,6 +9,11 @@ import { useParams } from "react-router";
 
 export function PublicProfilePage() {
   const { userId } = useParams();
+  if (!userId) return <p>Пользователь не найден</p>;
+  return <Profile key={userId} userId={userId} />;
+}
+
+function Profile({ userId }: { userId: string }) {
   const isAuthenticated = useStoreValue(() => rootStore.sessionStore.isAuthenticated);
   const isSessionRefreshing = useStoreValue(() => rootStore.sessionStore.isRefreshing);
   const currentUserId = useStoreValue(() => rootStore.sessionStore.user?.id);
@@ -30,18 +35,9 @@ export function PublicProfilePage() {
   }, [isAuthenticated]);
 
   useEffect(() => {
-    if (!userId) {
-      setError("Пользователь не найден");
-      setIsLoading(false);
-      return;
-    }
-
     let cancelled = false;
 
     const loadProfile = async () => {
-      setIsLoading(true);
-      setError(null);
-
       try {
         const [profileResponse, listsResponse] = await Promise.all([
           api.get<UserProfile>(`/profiles/${userId}`),
@@ -52,6 +48,7 @@ export function PublicProfilePage() {
           return;
         }
 
+        setError(null);
         setProfile(profileResponse);
         setLists(listsResponse.lists);
       } catch (loadError) {
@@ -102,11 +99,9 @@ export function PublicProfilePage() {
 
   return (
     <section className="space-y-6">
-      <h1 className="text-2xl font-semibold md:text-3xl">Профиль пользователя</h1>
-
       <ProfileHeaderCard
         profile={profile}
-        isOwnProfile={isOwnProfile}
+        showFollow={isAuthenticated && !isOwnProfile}
         isFollowing={isFollowing}
         onToggleFollow={() => {
           if (isFollowing) {

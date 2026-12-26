@@ -1,6 +1,5 @@
 export const RoutePath = {
   Root: "/",
-  Home: "/",
   Lists: "/lists",
   ListDetails: "/lists/:listId",
   Notifications: "/notifications",

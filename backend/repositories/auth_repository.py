@@ -6,14 +6,8 @@ import re
 
 
 class AuthRepository:
-    async def get_available_providers(self) -> list[AuthProvider]:
-        return await AuthProvider.find({"is_active": True}).to_list()
-
-    async def get_active_provider_by_name(self, provider_name: str) -> AuthProvider | None:
-        return await AuthProvider.find_one(
-            AuthProvider.name == provider_name,
-            {"is_active": True},
-        )
+    async def get_providers(self) -> list[AuthProvider]:
+        return await AuthProvider.find_all().to_list()
 
     async def create_user(self, user: User) -> User:
         await user.insert()

@@ -1,22 +1,28 @@
 # play-list
 
-Создание личного или shared списка Steam игр и сборок с Curseforge. Тонкая настройка прав у каждого вашего списка, уведомления, настраиваемые провайдеры для аунтентификации и ссылка для приглашения друзей.
+Личные и совместные списки игр Steam и сборок Minecraft с CurseForge. Можно настроить доступ, пригласить друзей по ссылке и получать уведомления.
 
-<img width="1316" height="1142" alt="image" src="https://github.com/user-attachments/assets/59db44bd-1b1c-4577-aeaa-961fb9f99381" />
+## Запуск
 
-## Build
+**Pre-Requisites**: `Docker Compose`, `npm`  
+Устанавливать зависимости через `npm install` не нужно
 
-### Dev
-```
-docker-compose --env-file backend/.env -f docker-compose.yml -f docker-compose.dev.yml up --build
-```
+- `npm run dev` локальный dev запуск: Frontend http://localhost:5173, API  http://localhost:8000.
+- `npm start` собирает и запускает продакшен в фоне. По умолчанию http://localhost:8080.
+- `npm stop` останавливает контейнеры с сохранением данных MongoDB.
 
-### Prod
-```
-docker compose --env-file backend/.env up --build -d
-```
+При первом запуске `npm run dev` или `npm start` создаёт `backend/.env` со случайными ключом JWT и паролем MongoDB. Оба режима по умолчанию используют один том MongoDB.
 
-#### Nginx
+## Конфигурация
+
+Для загрузки сборок укажите `CURSEFORGE_API_KEY` в `backend/.env`.  
+Для входа подключите Discord или Twitch через этот же файл либо настройте провайдера в MongoDB.  
+Redirect для OAuth2: `https://DOMAIN/api/auth/callback` (для локального запуска `http://localhost:8000/auth/callback`)
+
+Перед первым запуском продакшена подготовьте `backend/.env` по примеру `backend/.env.example`. Задайте уникальные `JWT_SECRET_KEY` и `MONGO_ROOT_PASSWORD`, домен `DOMAIN` и публичный URL API `VITE_BACKEND_URL` без завершающего слеша.
+
+## Пример Nginx
+
 ```nginx
 server {
     server_name example.com;

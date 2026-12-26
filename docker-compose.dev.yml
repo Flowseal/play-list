@@ -1,5 +1,7 @@
 services:
   backend:
+    environment:
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:${FRONTEND_DEV_PORT:-5173}}
     command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
     volumes:
       - ./backend:/app
@@ -16,5 +18,5 @@ services:
     volumes:
       - ./frontend:/app
       - /app/node_modules
-    ports:
+    ports: !override
       - "${FRONTEND_DEV_PORT:-5173}:5173"

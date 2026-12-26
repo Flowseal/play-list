@@ -1,12 +1,5 @@
 import { AuthRequiredCard } from "@/components/auth/AuthRequiredCard";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStoreValue } from "@/hooks/useStoreValue";
 import { api } from "@/lib/api";
@@ -24,6 +17,7 @@ import type {
 } from "@/types/api";
 import { ThumbsDown, ThumbsUp, Users } from "lucide-react";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Virtuoso } from "react-virtuoso";
 import { Link, useNavigate } from "react-router";
 
 const renderActors = (actors: Notification["actors"]): ReactNode => {
@@ -34,10 +28,7 @@ const renderActors = (actors: Notification["actors"]): ReactNode => {
   return actors.map((actor, index) => (
     <Fragment key={actor.id}>
       {index > 0 ? (index === actors.length - 1 ? " и " : ", ") : null}
-      <Link
-        to={getPublicProfilePath(actor.id)}
-        className="underline underline-offset-4 hover:no-underline"
-      >
+      <Link to={getPublicProfilePath(actor.id)} className="underline underline-offset-4 hover:no-underline">
         @{actor.username}
       </Link>
     </Fragment>
@@ -60,13 +51,15 @@ const getNotificationText = (
 
   return (
     <>
-      {renderActors(notification.actors)} {notification.actors.length <= 1 ? "отправил" : "отправили"} уведомление (из списка {" "}
+      {renderActors(notification.actors)} {notification.actors.length <= 1 ? "отправил" : "отправили"}{" "}
+      уведомление (из списка{" "}
       <Link
         to={getListPath(notification.list_id)}
         className="underline underline-offset-4 hover:no-underline"
       >
         {listName}
-      </Link>)
+      </Link>
+      )
     </>
   );
 };
@@ -82,7 +75,7 @@ export function NotificationsPage() {
   const currentUsername = useStoreValue(() => rootStore.sessionStore.user?.username);
 
   const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pendingReadIds, setPendingReadIds] = useState<Set<string>>(new Set());
   const [pendingVoteIds, setPendingVoteIds] = useState<Set<string>>(new Set());
@@ -94,23 +87,7 @@ export function NotificationsPage() {
   const [isVotesLoading, setIsVotesLoading] = useState(false);
 
   useEffect(() => {
-    if (!currentUserId || !currentUsername) {
-      return;
-    }
-
-    setAddedByUsernames((current) => ({
-      ...current,
-      [currentUserId]: currentUsername,
-    }));
-  }, [currentUserId, currentUsername]);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      setNotifications([]);
-      setIsLoading(false);
-      return;
-    }
-
+    if (!isAuthenticated) return;
     let cancelled = false;
 
     const loadNotifications = async () => {
@@ -217,9 +194,7 @@ export function NotificationsPage() {
 
     try {
       await api.post(`/notifications/${notificationId}/read`);
-      setNotifications((current) =>
-        current.filter((notification) => notification.id !== notificationId),
-      );
+      setNotifications((current) => current.filter((notification) => notification.id !== notificationId));
     } catch (readError) {
       setError(readError instanceof Error ? readError.message : "Не удалось обновить уведомление");
     } finally {
@@ -280,8 +255,8 @@ export function NotificationsPage() {
   if (!isAuthenticated) {
     return (
       <AuthRequiredCard
-        title="Раздел уведомлений доступен после авторизации"
-        description="Авторизуйтесь, чтобы просматривать уведомления."
+        title="Уведомления"
+        description="Войдите, чтобы увидеть лайки и сообщения из списков."
       />
     );
   }
@@ -290,27 +265,26 @@ export function NotificationsPage() {
     <section className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold md:text-3xl">Уведомления</h1>
-        <p className="text-muted-foreground">Новые лайки и уведомления по карточкам.</p>
       </div>
 
       {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
       {isLoading ? (
         <div className="space-y-4">
-          <Skeleton className="h-40 w-full" />
-          <Skeleton className="h-40 w-full" />
+          <Skeleton className="h-80 w-full sm:h-[400px]" />
+          <Skeleton className="h-80 w-full sm:h-[400px]" />
         </div>
       ) : notifications.length === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Пусто</CardTitle>
-            <CardDescription>Непрочитанных уведомлений сейчас нет.</CardDescription>
-          </CardHeader>
-        </Card>
+        <p className="text-muted-foreground">Нет непрочитанных уведомлений.</p>
       ) : (
-        notifications.map((notification) => (
-          <Card key={notification.id} className="overflow-hidden p-0">
-            <CardContent className="space-y-4 p-4 md:p-5">
+        <Virtuoso
+          useWindowScroll
+          increaseViewportBy={600}
+          defaultItemHeight={470}
+          data={notifications}
+          computeItemKey={(_, notification) => notification.id}
+          itemContent={(_, notification) => (
+            <section className="space-y-3 pb-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-sm font-medium">{getNotificationText(notification, listNamesById)}</p>
@@ -319,21 +293,21 @@ export function NotificationsPage() {
                   </p>
                 </div>
                 {notification.notification_type === "item_bell" ? (
-                  <div className="bg-muted/60 flex items-center gap-1 rounded-lg p-2 border shadow shadow-[0_0_10px_1px_rgba(59,130,246,0.3)]">
+                  <div className="flex flex-wrap items-center gap-1">
                     <Button
                       size="sm"
-                      variant={notification.item.current_vote === "like" ? "default" : "outline"}
-                      className={notification.item.current_vote === "like" ? "bg-green-600/80" : ""}
+                      variant={notification.item.current_vote === "like" ? "secondary" : "outline"}
+                      aria-pressed={notification.item.current_vote === "like"}
+                      className="aria-pressed:text-success"
                       disabled={pendingVoteIds.has(notification.id)}
-                      onClick={() =>
-                        void handleVoteFromNotification(notification, notification.item, "like")
-                      }
+                      onClick={() => void handleVoteFromNotification(notification, notification.item, "like")}
                     >
                       <ThumbsUp /> ({notification.item.likes})
                     </Button>
                     <Button
                       size="sm"
                       variant={notification.item.current_vote === "dislike" ? "destructive" : "outline"}
+                      aria-pressed={notification.item.current_vote === "dislike"}
                       disabled={pendingVoteIds.has(notification.id)}
                       onClick={() =>
                         void handleVoteFromNotification(notification, notification.item, "dislike")
@@ -347,13 +321,13 @@ export function NotificationsPage() {
                       disabled={pendingVoteIds.has(notification.id)}
                       onClick={() => void handleOpenVotes(notification.item, notification.id)}
                     >
-                      ?
+                      <Users /> Голоса
                     </Button>
                   </div>
                 ) : (
-                  <div className="bg-muted/60 flex items-center gap-1 rounded-lg p-2 border shadow shadow-[0_0_10px_1px_rgba(59,130,246,0.3)]">
+                  <div className="flex flex-wrap items-center gap-1">
                     <Button
-                      size="sm"   
+                      size="sm"
                       disabled={pendingVoteIds.has(notification.id)}
                       onClick={() => void handleOpenVotes(notification.item, notification.id)}
                     >
@@ -361,10 +335,10 @@ export function NotificationsPage() {
                       <Users />
                     </Button>
                     <Button
-                        type="button"
-                        variant="outline"
-                        disabled={pendingReadIds.has(notification.id) || pendingVoteIds.has(notification.id)}
-                        onClick={() => void handleMarkAsRead(notification.id)}
+                      type="button"
+                      variant="outline"
+                      disabled={pendingReadIds.has(notification.id) || pendingVoteIds.has(notification.id)}
+                      onClick={() => void handleMarkAsRead(notification.id)}
                     >
                       Просмотрено
                     </Button>
@@ -374,9 +348,13 @@ export function NotificationsPage() {
 
               <ListItemCard
                 item={notification.item}
-                addedByLabel={addedByUsernames[notification.item.added_by_user_id]
-                  ? `@${addedByUsernames[notification.item.added_by_user_id]}`
-                  : notification.item.added_by_user_id}
+                addedByLabel={
+                  notification.item.added_by_user_id === currentUserId && currentUsername
+                    ? `@${currentUsername}`
+                    : addedByUsernames[notification.item.added_by_user_id]
+                      ? `@${addedByUsernames[notification.item.added_by_user_id]}`
+                      : ""
+                }
                 isAuthenticated={isAuthenticated}
                 canDelete={false}
                 canNotify={false}
@@ -388,9 +366,9 @@ export function NotificationsPage() {
                 onAddToMyList={noop}
                 onDelete={noopAsync}
               />
-            </CardContent>
-          </Card>
-        ))
+            </section>
+          )}
+        />
       )}
 
       <VotersModal

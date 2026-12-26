@@ -1,80 +1,53 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ListCard } from "@/components/lists/ListCard";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { ListGrid } from "@/pages/lists/lists-page/ListsPageParts";
 import { roleDisplayMap, type ListSummary, type UserProfile } from "@/types/api";
 
 export function ProfileHeaderCard({
   profile,
-  isOwnProfile,
+  showFollow,
   isFollowing,
   onToggleFollow,
 }: {
   profile: UserProfile;
-  isOwnProfile: boolean;
+  showFollow: boolean;
   isFollowing: boolean;
   onToggleFollow: () => void;
 }) {
-  const initials = profile.username.slice(0, 2).toUpperCase();
-
   return (
-    <Card className="w-full">
-      <CardHeader>
-        <div className="flex items-center gap-4">
-          <Avatar className="size-14">
-            <AvatarImage src={profile.avatar_url ?? undefined} alt={profile.username} />
-            <AvatarFallback>{initials}</AvatarFallback>
-          </Avatar>
-          <div>
-            <CardTitle>{profile.username}</CardTitle>
-            {roleDisplayMap[profile.role]}
-          </div>
-          {!isOwnProfile ? (
-            <Button
-              className="ml-auto"
-              variant={isFollowing ? "outline" : "default"}
-              onClick={onToggleFollow}
-            >
-              {isFollowing ? "Не отслеживать" : "Отслеживать"}
-            </Button>
-          ) : null}
-        </div>
-      </CardHeader>
-      <CardContent className="grid gap-2 text-sm">
-        <p>
-          <span className="text-muted-foreground">Создан:</span>{" "}
-          {new Date(profile.created_at).toLocaleDateString()}
+    <header className="flex flex-wrap items-center gap-4">
+      <Avatar className="size-14">
+        <AvatarImage src={profile.avatar_url ?? undefined} alt="" />
+        <AvatarFallback>{profile.username.slice(0, 2).toUpperCase()}</AvatarFallback>
+      </Avatar>
+      <div className="min-w-0 flex-1 basis-44">
+        <h1 className="text-2xl font-semibold md:text-3xl">{profile.username}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {roleDisplayMap[profile.role]} с {new Date(profile.created_at).toLocaleDateString("ru-RU")}
         </p>
-      </CardContent>
-    </Card>
+      </div>
+      {showFollow && (
+        <Button variant={isFollowing ? "outline" : "default"} onClick={onToggleFollow}>
+          {isFollowing ? "Не отслеживать" : "Отслеживать"}
+        </Button>
+      )}
+    </header>
   );
 }
 
 export function ProfileListsSection({ lists }: { lists: ListSummary[] }) {
   return (
-    <section className="space-y-3">
-      <div className="space-y-1">
-        <h2 className="text-xl font-semibold">Списки пользователя</h2>
-        <p className="text-muted-foreground text-sm">
-          Доступные вам списки этого пользователя.
-        </p>
-      </div>
-
+    <section className="space-y-4">
+      <h2 className="text-xl font-semibold">Списки</h2>
       {lists.length === 0 ? (
-        <Card>
-          <CardContent className="text-muted-foreground">Доступных списков пока нет.</CardContent>
-        </Card>
+        <p className="text-muted-foreground text-sm">Доступных списков пока нет.</p>
       ) : (
-        <div className="flex flex-wrap gap-3">
-          {lists.map((list) => (
-            <ListCard key={list.id} list={list} />
-          ))}
-        </div>
+        <ListGrid
+          entries={lists}
+          label="Списки пользователя"
+          renderCard={(list) => <ListCard key={list.id} list={list} />}
+        />
       )}
     </section>
   );

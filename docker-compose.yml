@@ -2,8 +2,6 @@ services:
   mongo:
     image: mongo:7
     restart: unless-stopped
-    env_file:
-      - ./backend/.env
     ports:
       - "27017:27017"
     environment:
@@ -22,6 +20,7 @@ services:
     env_file:
       - ./backend/.env
     environment:
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:${FRONTEND_PORT:-8080}}
       MONGO_HOST: mongo
       MONGO_PORT: 27017
       MONGO_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-root}

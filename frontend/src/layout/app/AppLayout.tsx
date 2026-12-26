@@ -1,15 +1,15 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { ActionMenu } from "@/components/ui/ActionMenu";
 import { Separator } from "@/components/ui/separator";
 import { useStoreValue } from "@/hooks/useStoreValue";
 import { api } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { getPublicProfilePath, PENDING_INVITE_REDIRECT_KEY, RoutePath } from "@/routes";
 import { rootStore } from "@/stores/root-store";
 import type { NotificationCollectionResponse } from "@/types/api";
 import {
   Bell,
-  House,
-  ListChecks,
+  Library,
   LogIn,
   MoonStar,
   PanelLeftClose,
@@ -21,288 +21,156 @@ import {
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
-type NavItem = {
-  to: string;
-  label: string;
-  icon: React.FC<React.SVGProps<SVGSVGElement>>;
+const navItems = [
+  { to: RoutePath.Lists, label: "Списки", icon: Library },
+  { to: RoutePath.Friends, label: "Друзья", icon: Users },
+  { to: RoutePath.Notifications, label: "Уведомления", icon: Bell },
+];
+
+const themes = {
+  system: { label: "Системная", icon: SunMoon },
+  light: { label: "Светлая", icon: Sun },
+  dark: { label: "Тёмная", icon: MoonStar },
 };
 
-const navItems: NavItem[] = [
-  { to: RoutePath.Home, label: "Главная", icon: House },
-  { to: RoutePath.Notifications, label: "Уведомления", icon: Bell },
-  { to: RoutePath.Lists, label: "Списки", icon: ListChecks },
-  { to: RoutePath.Friends, label: "Друзья", icon: Users },
-];
-
-const themeLabelMap = {
-  system: "Системная",
-  light: "Светлая",
-  dark: "Темная",
-} as const;
-
-const themeIconMap = {
-  system: SunMoon,
-  light: Sun,
-  dark: MoonStar,
-} as const;
-
-const themeOptions: Array<{
-  value: keyof typeof themeLabelMap;
-  label: string;
-}> = [
-  { value: "system", label: "Сист." },
-  { value: "light", label: "Свет." },
-  { value: "dark", label: "Темн." },
-];
-
-export const AppLayout: React.FC = () => {
+export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
-  const currentUser = useStoreValue(() => rootStore.sessionStore.user);
-  const isAuthenticated = useStoreValue(() => rootStore.sessionStore.isAuthenticated);
-  const selectedTheme = useStoreValue(() => rootStore.themeStore.mode);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem("sidebar") === "collapsed");
+  const [unread, setUnread] = useState(0);
+  const user = useStoreValue(() => rootStore.sessionStore.user);
+  const theme = useStoreValue(() => rootStore.themeStore.mode);
 
   useEffect(() => {
     void rootStore.sessionStore.refreshSession();
   }, []);
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      setUnreadNotificationsCount(0);
-      return;
-    }
-
+    if (!user) return;
     let cancelled = false;
-
-    const loadUnreadNotifications = async () => {
+    const loadUnread = async () => {
       try {
         const response = await api.get<NotificationCollectionResponse>("/notifications");
-        if (!cancelled) {
-          setUnreadNotificationsCount(response.notifications.length);
-        }
+        if (!cancelled) setUnread(response.notifications.length);
       } catch {
-        if (!cancelled) {
-          setUnreadNotificationsCount(0);
-        }
+        if (!cancelled) setUnread(0);
       }
     };
-
-    void loadUnreadNotifications();
-    const intervalId = window.setInterval(() => {
-      void loadUnreadNotifications();
-    }, 15_000);
-
+    void loadUnread();
+    const timer = window.setInterval(loadUnread, 15_000);
     return () => {
       cancelled = true;
-      window.clearInterval(intervalId);
+      window.clearInterval(timer);
     };
-  }, [isAuthenticated, location.pathname]);
+  }, [user, location.pathname]);
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      return;
-    }
-
-    const pendingPath = localStorage.getItem(PENDING_INVITE_REDIRECT_KEY);
-    if (!pendingPath) {
-      return;
-    }
-
+    if (!user) return;
+    const path = localStorage.getItem(PENDING_INVITE_REDIRECT_KEY);
+    if (!path) return;
     localStorage.removeItem(PENDING_INVITE_REDIRECT_KEY);
-
-    if (!pendingPath.startsWith("/lists/")) {
-      return;
+    if (path.startsWith("/lists/") && path !== location.pathname + location.search) {
+      navigate(path, { replace: true });
     }
+  }, [user, location.pathname, location.search, navigate]);
 
-    const currentPath = `${location.pathname}${location.search}`;
-    if (currentPath === pendingPath) {
-      return;
-    }
-
-    navigate(pendingPath, { replace: true });
-  }, [isAuthenticated, location.pathname, location.search, navigate]);
-
-  const ThemeIcon = themeIconMap[selectedTheme];
-
-  const userInitials = currentUser?.username.slice(0, 2).toUpperCase() ?? "U";
-  const textVisibilityClass = isExpanded
-    ? "ml-2 max-w-[180px] translate-x-0 opacity-100"
-    : "pointer-events-none ml-0 max-w-0 -translate-x-1 opacity-0";
-  const iconPositionClass = isExpanded ? "translate-x-0" : "translate-x-2";
+  const text = cn(
+    "hidden min-w-0 truncate lg:block motion-safe:transition-[opacity,transform] motion-safe:duration-200",
+    collapsed ? "-translate-x-2 opacity-0" : "opacity-100",
+  );
+  const link =
+    "relative flex size-10 shrink-0 items-center justify-center gap-3 rounded-lg text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:text-foreground md:w-full md:justify-start md:px-2.5 [&>svg]:shrink-0";
+  const toggleLabel = collapsed ? "Развернуть панель" : "Свернуть панель";
 
   return (
-    <div className="bg-background flex min-h-screen">
+    <div className="min-h-dvh md:flex">
       <aside
-        className={[
-          "border-r border-border bg-card text-card-foreground sticky top-0 flex h-screen shrink-0 flex-col self-start transition-[width] duration-300 ease-in-out",
-          isExpanded ? "w-72" : "w-20",
-        ].join(" ")}
+        className={cn(
+          "bg-background sticky top-0 z-30 flex items-center justify-between gap-1 border-b px-3 py-2 md:h-dvh md:w-18 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:gap-5 md:overflow-x-hidden md:overflow-y-auto md:border-r md:border-b-0 md:px-4 md:py-5",
+          "lg:motion-safe:transition-[width] lg:motion-safe:duration-300 lg:motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]",
+          !collapsed && "lg:w-56",
+        )}
       >
-        <div className="flex h-14 items-center justify-center px-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setIsExpanded((prev) => !prev)}
-            className="w-full"
-            aria-label={isExpanded ? "Свернуть панель" : "Развернуть панель"}
+        <button
+            type="button"
+            className={cn(link, "hidden lg:flex")}
+            title={toggleLabel}
+            aria-label={toggleLabel}
+            aria-expanded={!collapsed}
+            onClick={() => {
+              localStorage.setItem("sidebar", collapsed ? "expanded" : "collapsed");
+              setCollapsed(!collapsed);
+            }}
           >
-            {isExpanded ? <PanelLeftClose /> : <PanelLeftOpen />}
-          </Button>
-        </div>
+          {collapsed ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
+          <span className={text}>{toggleLabel}</span>
+        </button>
 
-        <Separator />
+        <Separator className="hidden lg:block" />
 
-        <div className="py-2 px-2">
-          {isAuthenticated && currentUser ? (
-            <button
-              className={[
-                "hover:bg-accent flex w-full items-center overflow-hidden rounded-2xl p-2 text-left transition-colors duration-300",
-              ].join(" ")}
-              onClick={() => navigate(getPublicProfilePath(currentUser.id))}
-              type="button"
-            >
-              <span
-                className={[
-                  "flex size-8 shrink-0 items-center justify-center transition-transform duration-300 ease-in-out",
-                  iconPositionClass,
-                ].join(" ")}
-              >
-                <Avatar>
-                  <AvatarImage src={currentUser.avatar_url ?? undefined} alt={currentUser.username} />
-                  <AvatarFallback>{userInitials}</AvatarFallback>
-                </Avatar>
-              </span>
-              <div
-                className={[
-                  "min-w-0 overflow-hidden whitespace-nowrap transition-[max-width,opacity,transform,margin] duration-300 ease-in-out",
-                  textVisibilityClass,
-                ].join(" ")}
-              >
-                  <p className="truncate text-sm font-medium">{currentUser.username}</p>
-                  <p className="text-muted-foreground truncate text-xs">Профиль</p>
-              </div>
-            </button>
+        <NavLink
+          to={user ? getPublicProfilePath(user.id) : RoutePath.Auth}
+          title={user?.username ?? "Войти"}
+          aria-label={user ? `Профиль ${user.username}` : "Войти"}
+          className={cn(link, "text-foreground", user && "md:gap-2.5 md:px-1")}
+        >
+          {user ? (
+            <Avatar>
+              <AvatarImage src={user.avatar_url ?? undefined} alt="" />
+              <AvatarFallback>{user.username.slice(0, 2).toUpperCase()}</AvatarFallback>
+            </Avatar>
           ) : (
-            <Button
-              variant="outline"
-              className={[
-                "w-full justify-start gap-0 overflow-hidden transition-colors duration-300",
-              ].join(" ")}
-              onClick={() => navigate(RoutePath.Auth)}
-            >
-              <span
-                className={[
-                  "flex size-8 shrink-0 items-center justify-center transition-transform duration-300 ease-in-out",
-                  iconPositionClass,
-                ].join(
-                  " "
-                )}
-              >
-                <LogIn />
-              </span>
-              <span
-                className={[
-                  "overflow-hidden whitespace-nowrap transition-[max-width,opacity,transform,margin] duration-300 ease-in-out",
-                  textVisibilityClass,
-                ].join(" ")}
-              >
-                Авторизация
-              </span>
-            </Button>
+            <LogIn className="size-5" />
           )}
-        </div>
+          <span className={text}>{user?.username ?? "Войти"}</span>
+        </NavLink>
 
-        <Separator />
+        <Separator className="hidden md:block" />
 
-        <nav className="flex flex-1 flex-col gap-1 px-2 py-3">
-          {navItems.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.to === RoutePath.Home}>
-              {({ isActive }) => (
-                <div
-                  className={[
-                    "flex items-center overflow-hidden rounded-2xl px-2 py-2 text-sm transition-colors duration-300",
-                    isActive ? "bg-primary text-primary-foreground" : "hover:bg-accent",
-                  ].join(" ")}
+        <nav aria-label="Навигация" className="flex items-center gap-1 md:flex-col md:gap-1.5">
+          {navItems.map(({ to, icon: Icon, label }) => (
+            <NavLink
+              key={to}
+              to={to}
+              title={label}
+              aria-label={label}
+              className={link}
+            >
+              <Icon className="size-5" />
+              <span className={text}>{label}</span>
+              {to === RoutePath.Notifications && user && unread > 0 && (
+                <span
+                  className={cn(
+                    "absolute -top-1 -right-1 min-w-5 rounded-full bg-notification px-1 text-center text-xs leading-5 font-semibold text-white",
+                    !collapsed && "lg:static lg:ml-auto",
+                  )}
                 >
-                  <span
-                    className={[
-                      "relative flex size-8 shrink-0 items-center justify-center transition-transform duration-300 ease-in-out",
-                      iconPositionClass,
-                    ].join(
-                      " "
-                    )}
-                  >
-                    <item.icon />
-                    {item.to === RoutePath.Notifications && unreadNotificationsCount > 0 ? (
-                      <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold leading-none text-white">
-                        {unreadNotificationsCount > 99 ? "99+" : unreadNotificationsCount}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span
-                    className={[
-                      "overflow-hidden whitespace-nowrap transition-[max-width,opacity,transform,margin] duration-300 ease-in-out",
-                      textVisibilityClass,
-                    ].join(" ")}
-                  >
-                    {item.label}
-                  </span>
-                </div>
+                  {unread > 99 ? "99+" : unread}
+                </span>
               )}
             </NavLink>
           ))}
         </nav>
 
-        <div className="px-2 py-3">
-          <div
-            className={[
-              "overflow-hidden transition-all duration-300",
-              isExpanded ? "max-h-40 translate-y-0 opacity-100" : "max-h-0 -translate-y-1 opacity-0",
-            ].join(" ")}
-          >
-            <div className="space-y-2 pb-1">
-              <p className="text-muted-foreground px-1 text-xs">Тема</p>
-              <div className="grid grid-cols-3 gap-1">
-                {themeOptions.map((option) => (
-                  <Button
-                    key={option.value}
-                    size="sm"
-                    variant={selectedTheme === option.value ? "default" : "outline"}
-                    className="h-8 px-2"
-                    onClick={() => rootStore.themeStore.setTheme(option.value)}
-                  >
-                    {option.label}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div
-            className={[
-              "overflow-hidden transition-all duration-300",
-              isExpanded ? "max-h-0 -translate-y-1 opacity-0" : "max-h-16 translate-y-0 opacity-100",
-            ].join(" ")}
-          >
-            <Button
-              variant="outline"
-              className="w-full justify-center px-0"
-              onClick={() => rootStore.themeStore.cycleTheme()}
-              aria-label={themeLabelMap[selectedTheme]}
-            >
-              <ThemeIcon />
-            </Button>
-          </div>
+        <div className="flex items-center gap-1 md:mt-auto md:flex-col md:gap-2">
+          <ActionMenu
+            className={cn(link, "overflow-hidden", collapsed && "[&>span]:opacity-0")}
+            text="Тема оформления"
+            icon={themes[theme].icon}
+            label={`Тема оформления. Сейчас ${themes[theme].label.toLowerCase()}`}
+            actions={(Object.keys(themes) as (keyof typeof themes)[]).map((key) => ({
+              ...themes[key],
+              onSelect: () => rootStore.themeStore.setTheme(key),
+            }))}
+          />
         </div>
       </aside>
 
       <main className="min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-7xl px-4 py-6 md:px-6 md:py-8">
+        <div className="mx-auto w-full max-w-7xl px-4 py-6 md:px-8 md:py-9 xl:px-12">
           <Outlet />
         </div>
       </main>
     </div>
   );
-};
+}

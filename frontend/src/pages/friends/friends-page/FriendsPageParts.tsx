@@ -17,11 +17,11 @@ export function UserRow({
   const initials = user.username.slice(0, 2).toUpperCase();
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl border border-border p-3">
+    <div className="flex items-center justify-between gap-3 py-2">
       <button
         type="button"
         onClick={() => navigate(getPublicProfilePath(user.id))}
-        className="hover:bg-muted/60 flex min-w-0 items-center gap-3 rounded-xl px-1 py-1 text-left transition-colors"
+        className="hover:bg-muted/60 flex min-w-0 flex-1 items-center gap-3 rounded-xl px-1 py-1 text-left transition-colors"
       >
         <Avatar>
           <AvatarImage src={user.avatar_url ?? undefined} alt={user.username} />

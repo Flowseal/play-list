@@ -1,10 +1,10 @@
 from enum import Enum
 from datetime import datetime, timezone
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
-from beanie import Document
+from beanie import Document, PydanticObjectId
 from pydantic import BaseModel, Field, field_validator
-from pymongo import ASCENDING, IndexModel
+from pymongo import ASCENDING, DESCENDING, IndexModel
 
 
 class ListItemVoteType(str, Enum):
@@ -46,6 +46,28 @@ class ListMember(Document):
         ]
 
 
+class ListView(Document):
+    user_id: str
+    list_id: str
+    last_seen_item_id: PydanticObjectId
+
+    class Settings:
+        name = "list_views"
+        indexes = [
+            IndexModel(
+                [("user_id", ASCENDING), ("list_id", ASCENDING)],
+                unique=True,
+                name="uq_user_list_view",
+            ),
+            IndexModel([("list_id", ASCENDING)]),
+        ]
+
+
+class ListViewRequest(BaseModel):
+    # A null id records a visit to an empty list.
+    item_id: PydanticObjectId | None
+
+
 class ListItem(Document):
     list_id: str
     url: str
@@ -55,7 +77,8 @@ class ListItem(Document):
     class Settings:
         name = "list_items"
         indexes = [
-            IndexModel([("list_id", ASCENDING)]),
+            IndexModel([("list_id", ASCENDING), ("created_at", DESCENDING), ("_id", DESCENDING)]),
+            IndexModel([("list_id", ASCENDING), ("_id", ASCENDING)]),
         ]
 
 
@@ -169,7 +192,9 @@ class ListSummaryResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     items_count: int = 0
-    preview_item_url: Optional[str] = None
+    new_items_count: int = 0
+    last_seen_item_id: str | None = None
+    source_counts: dict[str, int] = Field(default_factory=dict)
     can_add: bool = False
     can_remove: bool = False
 
@@ -231,8 +256,26 @@ class ListItemResponse(BaseModel):
         return str(value)
 
 
+SourceType = Literal["steam", "modpack", "other"]
+Tag = Annotated[str, Field(min_length=1, max_length=256, pattern=r"^[^\x00]+$")]
+
+
+class ListItemsQuery(BaseModel):
+    page: int = Field(default=1, ge=1, le=10_000_000)
+    page_size: int = Field(default=12, ge=1, le=50)
+    sort: Literal["date_added", "likes", "rating"] = "date_added"
+    source: SourceType | None = None
+    player: list[Tag] = Field(default_factory=list)
+    genre: list[Tag] = Field(default_factory=list)
+    player_mode: Literal["and", "or"] = "or"
+    genre_mode: Literal["and", "or"] = "or"
+
+
 class ListItemsResponse(BaseModel):
     items: list[ListItemResponse]
+    total: int
+    page: int
+    page_size: int
 
 
 class VoteUserResponse(BaseModel):

@@ -1,193 +1,136 @@
 import { AuthRequiredCard } from "@/components/auth/AuthRequiredCard";
 import { ListCard } from "@/components/lists/ListCard";
+import { ListMenu } from "@/components/lists/ListMenu";
 import { ListNameModal } from "@/components/lists/ListNameModal";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useStoreValue } from "@/hooks/useStoreValue";
-import {
-  EmptyListState,
-  ListsSkeletonCards,
-  SectionGrid,
-} from "@/pages/lists/lists-page/ListsPageParts";
+import { ListGrid, ListsSkeletonCards } from "@/pages/lists/lists-page/ListsPageParts";
 import { rootStore } from "@/stores/root-store";
 import type { ListSummary } from "@/types/api";
-import { Eye, EyeOff, Trash } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Plus } from "lucide-react";
+import { useEffect, useState } from "react";
+
+const store = rootStore.listsStore;
+
+function OwnList({ list, onRename }: { list: ListSummary; onRename: () => void }) {
+  const pending = useStoreValue(() => store.isListActionPending(list.id));
+  return (
+    <ListCard
+      list={list}
+      actions={
+        <ListMenu
+          list={list}
+          pending={pending}
+          onRename={onRename}
+          onToggle={() => void store.toggleListSharing(list)}
+          onDelete={() => {
+            if (window.confirm(`Удалить список «${list.name}»?`)) void store.deleteList(list.id);
+          }}
+        />
+      }
+    />
+  );
+}
 
 export function ListsPage() {
   const isAuthenticated = useStoreValue(() => rootStore.sessionStore.isAuthenticated);
   const isSessionRefreshing = useStoreValue(() => rootStore.sessionStore.isRefreshing);
-  const isLoadingLists = useStoreValue(() => rootStore.listsStore.isLoadingLists);
-  const isLoadingTracked = useStoreValue(() => rootStore.listsStore.isLoadingTracked);
-  const isCreatingList = useStoreValue(() => rootStore.listsStore.isCreatingList);
-  const error = useStoreValue(() => rootStore.listsStore.error);
-  const myLists = useStoreValue(() => rootStore.listsStore.myLists);
-  const sharedLists = useStoreValue(() => rootStore.listsStore.sharedLists);
-  const trackedLists = useStoreValue(() => rootStore.listsStore.trackedLists);
-
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [renameTarget, setRenameTarget] = useState<ListSummary | null>(null);
-
-  const loadingCardCount = useMemo(() => [1, 2, 3, 4], []);
+  const isLoadingLists = useStoreValue(() => store.isLoadingLists && !store.lists.length);
+  const isLoadingTracked = useStoreValue(() => store.isLoadingTracked && !store.trackedLists.length);
+  const error = useStoreValue(() => store.error);
+  const myLists = useStoreValue(() => store.myLists);
+  const sharedLists = useStoreValue(() => store.sharedLists);
+  const trackedLists = useStoreValue(() => store.trackedLists);
+  const [dialog, setDialog] = useState<ListSummary | "create" | null>(null);
+  const isSaving = useStoreValue(() =>
+    dialog && dialog !== "create" ? store.isListActionPending(dialog.id) : store.isCreatingList,
+  );
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      return;
-    }
-
-    void rootStore.listsStore.loadLists();
-    void rootStore.listsStore.loadTrackedLists();
+    if (!isAuthenticated) return;
+    void store.loadLists();
+    void store.loadTrackedLists();
   }, [isAuthenticated]);
 
-  if (isSessionRefreshing) {
-    return <Skeleton className="h-36 w-full" />;
-  }
-
+  if (isSessionRefreshing) return <ListsSkeletonCards />;
   if (!isAuthenticated) {
     return (
       <AuthRequiredCard
-        title="Списки доступны после авторизации"
-        description="Авторизуйтесь, чтобы просматривать свои списки, общие списки и отслеживаемые обновления."
+        title="Ваши списки"
+        description="Войдите, чтобы создавать списки и делиться ими с друзьями."
       />
     );
   }
 
-  const handleDelete = async (list: ListSummary) => {
-    if (!window.confirm(`Удалить список \"${list.name}\"?`)) {
-      return;
-    }
-    await rootStore.listsStore.deleteList(list.id);
-  };
-
   return (
-    <section className="space-y-8">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold md:text-3xl">Списки</h1>
-        <p className="text-muted-foreground">Управляйте собственными, общими и отслеживаемыми списками.</p>
+    <section className="space-y-10">
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-semibold md:text-3xl">Мои списки</h1>
+          <Button onClick={() => setDialog("create")}>
+            <Plus />
+            Новый список
+          </Button>
+        </div>
+        {error && !dialog && (
+          <p role="alert" className="text-destructive text-sm">
+            {error}
+          </p>
+        )}
+        {isLoadingLists ? (
+          <ListsSkeletonCards />
+        ) : myLists.length ? (
+          <ListGrid
+            entries={myLists}
+            label="Мои списки"
+            renderCard={(list) => <OwnList key={list.id} list={list} onRename={() => setDialog(list)} />}
+          />
+        ) : (
+          !error && (
+            <p className="text-muted-foreground">Создайте первый список для игр Steam и сборок Minecraft.</p>
+          )
+        )}
       </div>
 
-      {error ? <p className="text-destructive text-sm">{error}</p> : null}
+      {sharedLists.length > 0 && !isLoadingLists && (
+        <section className="space-y-4">
+          <h2 className="text-xl font-semibold">Доступные мне</h2>
+          <ListGrid
+            entries={sharedLists}
+            label="Доступные мне списки"
+            renderCard={(list) => <ListCard key={list.id} list={list} />}
+          />
+        </section>
+      )}
 
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-1">
-            <h2 className="text-xl font-semibold">Мои списки</h2>
-            <p className="text-muted-foreground text-sm">Списки, созданные вами.</p>
-          </div>
-          <Button onClick={() => setIsCreateModalOpen(true)}>Новый список</Button>
-        </div>
-
-        <div className="flex flex-wrap gap-3">
-          {isLoadingLists ? (
-            <ListsSkeletonCards cardKeys={loadingCardCount} withFooter />
-          ) : myLists.length === 0 ? (
-            <EmptyListState text="Пока пусто." />
-          ) : (
-            myLists.map((list) => {
-              const isPending = rootStore.listsStore.isListActionPending(list.id);
-
-              return (
-                <ListCard
-                  key={list.id}
-                  list={list}
-                  footerActions={
-                    <>
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        className="h-7 px-5"
-                        disabled={isPending}
-                        onClick={() => void rootStore.listsStore.toggleListSharing(list)}
-                      >
-                        {list.is_public ? <Eye /> : <EyeOff />}
-                      </Button>
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        className="h-7 w-18 px-2"
-                        disabled={isPending}
-                        onClick={() => setRenameTarget(list)}
-                      >
-                        Имя
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="destructive"
-                        className="h-7 px-5"
-                        disabled={isPending}
-                        onClick={() => void handleDelete(list)}
-                      >
-                        <Trash />
-                      </Button>
-                    </>
-                  }
-                />
-              );
-            })
-          )}
-        </div>
-      </section>
-
-      <SectionGrid
-        title="Списки, в которые вы добавлены"
-        description="Списки других пользователей с выданными вам правами."
-      >
-        {isLoadingLists ? (
-          <ListsSkeletonCards cardKeys={loadingCardCount} withFooter={false} />
-        ) : sharedLists.length === 0 ? (
-          <EmptyListState text="Пока пусто." />
-        ) : (
-          sharedLists.map((list) => (
-            <ListCard
-              key={list.id}
-              list={list}
+      {isLoadingTracked && !isLoadingLists ? (
+        <ListsSkeletonCards />
+      ) : (
+        trackedLists.length > 0 && (
+          <section className="space-y-4">
+            <h2 className="text-xl font-semibold">Отслеживаемые</h2>
+            <ListGrid
+              entries={trackedLists}
+              label="Отслеживаемые списки"
+              renderCard={({ owner, list }) => <ListCard key={list.id} list={list} owner={owner} />}
             />
-          ))
-        )}
-      </SectionGrid>
+          </section>
+        )
+      )}
 
-      <SectionGrid
-        title="Отслеживаемые списки"
-        description="Списки отслеживаемых людей, отсортированные по последнему обновлению."
-      >
-        {isLoadingTracked ? (
-          <ListsSkeletonCards cardKeys={loadingCardCount} withFooter={false} />
-        ) : trackedLists.length === 0 ? (
-          <EmptyListState text="Пока нет отслеживаемых списков." />
-        ) : (
-          trackedLists.map(({ owner, list }) => (
-            <ListCard
-              key={`${owner.id}-${list.id}`}
-              list={list}
-              owner={owner}
-            />
-          ))
-        )}
-      </SectionGrid>
-
-      {isCreateModalOpen ? (
+      {dialog && (
         <ListNameModal
-          title="Новый список"
-          description="Введите название нового списка."
-          submitLabel="Создать"
-          initialName=""
-          isSubmitting={isCreatingList}
-          onSubmit={(name) => rootStore.listsStore.createList(name)}
-          onClose={() => setIsCreateModalOpen(false)}
+          title={dialog === "create" ? "Новый список" : "Переименовать список"}
+          submitLabel={dialog === "create" ? "Создать" : "Сохранить"}
+          initialName={dialog === "create" ? "" : dialog.name}
+          isSubmitting={isSaving}
+          onSubmit={async (name) => {
+            if (dialog !== "create") return store.renameList(dialog.id, name);
+            return store.createList(name);
+          }}
+          onClose={() => setDialog(null)}
         />
-      ) : null}
-
-      {renameTarget ? (
-        <ListNameModal
-          title="Переименовать список"
-          description="Укажите новое название."
-          submitLabel="Сохранить"
-          initialName={renameTarget.name}
-          isSubmitting={rootStore.listsStore.isListActionPending(renameTarget.id)}
-          onSubmit={(name) => rootStore.listsStore.renameList(renameTarget.id, name)}
-          onClose={() => setRenameTarget(null)}
-        />
-      ) : null}
+      )}
     </section>
   );
 }

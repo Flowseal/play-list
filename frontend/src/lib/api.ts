@@ -5,6 +5,7 @@ const API_BASE_URL =
 
 type ApiRequestOptions = {
   skipAuthRefresh?: boolean;
+  signal?: AbortSignal;
 };
 
 type TokenRefreshHandler = () => Promise<boolean>;
@@ -91,7 +92,7 @@ const request = async <T>(
   options?: ApiRequestOptions,
   hasRetried = false,
 ): Promise<T> => {
-  const response = await fetch(`${API_BASE_URL}${path}`, buildInit(init));
+  const response = await fetch(`${API_BASE_URL}${path}`, buildInit({ ...init, signal: options?.signal }));
   const payload = await parseResponse<{ detail?: string; message?: string; errors?: unknown } & T>(response);
 
   if (!response.ok) {

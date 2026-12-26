@@ -1,55 +1,58 @@
-import {
-  Card,
-  CardContent,
-} from "@/components/ui/card";
+import { Virtuoso } from "react-virtuoso";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 
-export function SectionGrid({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="space-y-3">
-      <div className="space-y-1">
-        <h2 className="text-xl font-semibold">{title}</h2>
-        <p className="text-muted-foreground text-sm">{description}</p>
-      </div>
-      <div className="flex flex-wrap gap-3">{children}</div>
-    </section>
-  );
-}
+const grid = "grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:gap-x-5 xl:grid-cols-4 2xl:grid-cols-5";
 
-export function ListsSkeletonCards({
-  cardKeys,
-  withFooter,
-}: {
-  cardKeys: number[];
-  withFooter: boolean;
-}) {
+export function ListsSkeletonCards() {
   return (
-    <>
-      {cardKeys.map((key) => (
-        <Card key={key} className="h-[260px] w-[180px] p-3">
-          <Skeleton className="h-[104px] w-full" />
+    <div className={grid} aria-label="Загрузка списков" aria-busy>
+      {[1, 2, 3, 4].map((key) => (
+        <div key={key}>
+          <Skeleton className="aspect-[2/1] rounded-xl" />
           <Skeleton className="mt-3 h-5 w-5/6" />
-          <Skeleton className="mt-2 h-4 w-1/2" />
-          {withFooter ? <Skeleton className="mt-6 h-7 w-full" /> : null}
-        </Card>
+          <Skeleton className="mt-1.5 h-5 w-1/2" />
+        </div>
       ))}
-    </>
+    </div>
   );
 }
 
-export function EmptyListState({ text }: { text: string }) {
+// Virtualize whole rows so a wrapped title can change the height of its row.
+const breakpoints = ["40rem", "80rem", "96rem"].map((size) => window.matchMedia(`(min-width: ${size})`));
+const getColumns = () => 2 + breakpoints.filter((query) => query.matches).length;
+function subscribeToColumns(onChange: () => void) {
+  for (const query of breakpoints) query.addEventListener("change", onChange);
+  return () => {
+    for (const query of breakpoints) query.removeEventListener("change", onChange);
+  };
+}
+
+export function ListGrid<T>({
+  entries,
+  renderCard,
+  label,
+}: {
+  entries: T[];
+  renderCard: (entry: T) => ReactNode;
+  label: string;
+}) {
+  const columns = useSyncExternalStore(subscribeToColumns, getColumns);
+  const rows = Math.ceil(entries.length / columns);
+
   return (
-    <Card>
-      <CardContent className="text-muted-foreground py-6">{text}</CardContent>
-    </Card>
+    <Virtuoso
+      key={columns}
+      useWindowScroll
+      aria-label={label}
+      totalCount={rows}
+      defaultItemHeight={226}
+      increaseViewportBy={350}
+      itemContent={(row) => (
+        <div className={row + 1 < rows ? grid + " pb-7" : grid}>
+          {entries.slice(row * columns, (row + 1) * columns).map(renderCard)}
+        </div>
+      )}
+    />
   );
 }

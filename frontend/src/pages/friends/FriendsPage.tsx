@@ -1,11 +1,4 @@
 import { AuthRequiredCard } from "@/components/auth/AuthRequiredCard";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStoreValue } from "@/hooks/useStoreValue";
@@ -22,13 +15,9 @@ export function FriendsPage() {
   const searchResults = useStoreValue(() => rootStore.friendsStore.searchResults);
   const isLoading = useStoreValue(() => rootStore.friendsStore.isLoading);
   const isSearching = useStoreValue(() => rootStore.friendsStore.isSearching);
-  const backendSearchAvailable = useStoreValue(
-    () => rootStore.friendsStore.backendSearchAvailable,
-  );
+  const backendSearchAvailable = useStoreValue(() => rootStore.friendsStore.backendSearchAvailable);
   const error = useStoreValue(() => rootStore.friendsStore.error);
-  const visibleSearchResults = searchResults.filter(
-    (user) => !rootStore.friendsStore.isFollowing(user.id),
-  );
+  const visibleSearchResults = searchResults.filter((user) => !rootStore.friendsStore.isFollowing(user.id));
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -56,76 +45,60 @@ export function FriendsPage() {
 
   if (!isAuthenticated) {
     return (
-      <AuthRequiredCard
-        title="Раздел друзей доступен после авторизации"
-        description="Авторизуйтесь, чтобы отслеживать пользователей и искать новые профили."
-      />
+      <AuthRequiredCard title="Друзья" description="Войдите, чтобы найти друзей и следить за их списками." />
     );
   }
 
   return (
     <section className="space-y-8">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold md:text-3xl">Друзья</h1>
-        <p className="text-muted-foreground">
-          Люди, которых вы отслеживаете, и поиск других пользователей.
-        </p>
-      </div>
+      <h1 className="text-2xl font-semibold md:text-3xl">Друзья</h1>
+      <section className="space-y-4">
+        <div className="relative">
+          <Search className="text-muted-foreground pointer-events-none absolute top-2.5 left-3 size-4" />
+          <Input
+            value={query}
+            onChange={(event) => rootStore.friendsStore.setSearchQuery(event.target.value)}
+            placeholder="Найти по имени"
+            aria-label="Найти по имени"
+            className="pl-9"
+          />
+        </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Поиск пользователей</CardTitle>
-          <CardDescription>Введите минимум 2 символа.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="relative">
-            <Search className="text-muted-foreground pointer-events-none absolute top-2.5 left-3 size-4" />
-            <Input
-              value={query}
-              onChange={(event) => rootStore.friendsStore.setSearchQuery(event.target.value)}
-              placeholder="Найти пользователя"
-              className="pl-9"
-            />
+        {!backendSearchAvailable && query.trim().length >= 2 ? (
+          <p className="text-muted-foreground text-sm">Поиск недоступен. Попробуйте позже.</p>
+        ) : null}
+
+        {isSearching && !visibleSearchResults.length ? <Skeleton className="h-14 w-full" /> : null}
+
+        {visibleSearchResults.length > 0 ? (
+          <div className="grid gap-2">
+            {visibleSearchResults.map((user) => {
+              return (
+                <UserRow
+                  key={user.id}
+                  user={user}
+                  action={() => void rootStore.friendsStore.followUser(user.id)}
+                  actionLabel="Отслеживать"
+                />
+              );
+            })}
           </div>
+        ) : null}
+        {query.trim().length === 1 && (
+          <p className="text-muted-foreground text-sm">Введите хотя бы два символа.</p>
+        )}
+      </section>
 
-          {!backendSearchAvailable && query.trim().length >= 2 ? (
-            <p className="text-muted-foreground text-sm">
-              Серверный поиск пока недоступен, показана локальная фильтрация по отслеживаемым.
-            </p>
-          ) : null}
-
-          {isSearching ? <Skeleton className="h-14 w-full" /> : null}
-
-          {visibleSearchResults.length > 0 ? (
-            <div className="grid gap-2">
-              {visibleSearchResults.map((user) => {
-                return (
-                  <UserRow
-                    key={user.id}
-                    user={user}
-                    action={() => void rootStore.friendsStore.followUser(user.id)}
-                    actionLabel="Отслеживать"
-                  />
-                );
-              })}
-            </div>
-          ) : null}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Отслеживаемые пользователи</CardTitle>
-          <CardDescription>Люди, за обновлениями которых вы следите.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {isLoading ? (
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold">Отслеживаемые</h2>
+        <div className="divide-y">
+          {isLoading && !following.length ? (
             <>
               <Skeleton className="h-14 w-full" />
               <Skeleton className="h-14 w-full" />
             </>
           ) : following.length === 0 ? (
-            <p className="text-muted-foreground text-sm">Начните отслеживать кого-то.</p>
+            <p className="text-muted-foreground text-sm">Здесь появятся люди, за которыми вы следите.</p>
           ) : (
             following.map((user) => (
               <UserRow
@@ -136,8 +109,8 @@ export function FriendsPage() {
               />
             ))
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       {error ? <p className="text-destructive text-sm">{error}</p> : null}
     </section>

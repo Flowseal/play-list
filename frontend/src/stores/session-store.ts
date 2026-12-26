@@ -6,7 +6,7 @@ import type { AuthProvider, AuthUser, ProvidersListResponse } from "@/types/api"
 export class SessionStore {
   user: AuthUser | null = null;
   providers: AuthProvider[] = [];
-  isRefreshing = false;
+  isRefreshing = true;
   isProvidersLoading = false;
   error: string | null = null;
   private refreshPromise: Promise<boolean> | null = null;

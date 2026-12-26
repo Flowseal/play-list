@@ -12,7 +12,7 @@ type AuthRequiredCardProps = {
 export function AuthRequiredCard({
   title = "Требуется авторизация",
   description = "Авторизуйтесь, чтобы получить доступ к этому разделу.",
-  buttonLabel = "Перейти к авторизации",
+  buttonLabel = "Войти",
 }: AuthRequiredCardProps) {
   const navigate = useNavigate();
 

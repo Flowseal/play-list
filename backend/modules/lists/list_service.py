@@ -18,6 +18,8 @@ from models.lists import (
     ListItemCreateRequest,
     ListItemResponse,
     ListItemsResponse,
+    ListItemsQuery,
+    SourceType,
     ItemVotesResponse,
     ListItemVoteType,
     ListMember,
@@ -25,6 +27,7 @@ from models.lists import (
     ListMembersResponse,
     ListSummaryResponse,
     ListUpdateRequest,
+    ListViewRequest,
     ShareUserRequest,
     UserList,
     VoteUserResponse,
@@ -39,11 +42,6 @@ from .list_item_metadata_service import ListItemMetadataService
 
 
 class ListService:
-    ALLOWED_URL_PREFIXES = (
-        "https://store.steampowered.com/app/",
-        "https://www.curseforge.com/minecraft/modpacks/",
-    )
-
     def __init__(
         self,
         list_repository: ListRepository = Depends(),
@@ -70,38 +68,22 @@ class ListService:
             name=payload.name,
             is_public=payload.is_public,
         )
-        return await self._to_list_summary(user_list, can_add=True, can_remove=True)
+        return await self.list_repository.get_summary(user_list, current_user_id, can_add=True, can_remove=True)
 
     async def get_my_lists(self, current_user_id: str) -> ListCollectionResponse:
         owned_lists = await self.list_repository.get_owned_lists(current_user_id)
         memberships = await self.list_repository.get_user_memberships(current_user_id)
         membership_map = {membership.list_id: membership for membership in memberships}
 
-        shared_ids = [
-            membership.list_id
-            for membership in memberships
-            if membership.list_id not in {str(user_list.id) for user_list in owned_lists}
-        ]
+        owned_ids = {str(user_list.id) for user_list in owned_lists}
+        shared_ids = [list_id for list_id in membership_map if list_id not in owned_ids]
         shared_lists = await self.list_repository.get_lists_by_ids(shared_ids)
 
-        results: list[ListSummaryResponse] = []
-        for user_list in owned_lists:
-            results.append(
-                await self._to_list_summary(user_list, can_add=True, can_remove=True)
-            )
-
+        visible = [(user_list, True, True) for user_list in owned_lists]
         for user_list in shared_lists:
-            membership = membership_map.get(str(user_list.id))
-            if membership:
-                results.append(
-                    await self._to_list_summary(
-                        user_list,
-                        can_add=membership.can_add,
-                        can_remove=membership.can_remove,
-                    )
-                )
-
-        return ListCollectionResponse(lists=results)
+            membership = membership_map[str(user_list.id)]
+            visible.append((user_list, membership.can_add, membership.can_remove))
+        return ListCollectionResponse(lists=await self.list_repository.get_summaries(visible, current_user_id))
 
     async def get_list(
         self,
@@ -115,8 +97,9 @@ class ListService:
         )
         if not can_read:
             raise HTTPException(status_code=403, detail="List is not accessible")
-        return await self._to_list_summary(
+        return await self.list_repository.get_summary(
             user_list,
+            viewer_id=current_user_id,
             can_add=can_add,
             can_remove=can_remove,
         )
@@ -138,7 +121,7 @@ class ListService:
             name=payload.name,
             is_public=payload.is_public,
         )
-        return await self._to_list_summary(updated, can_add=True, can_remove=True)
+        return await self.list_repository.get_summary(updated, current_user_id, can_add=True, can_remove=True)
 
     async def delete_list(self, list_id: str, current_user_id: str) -> None:
         user_list = await self._get_list_or_404(list_id)
@@ -176,22 +159,42 @@ class ListService:
             url=source.normalized_url,
             added_by_user_id=current_user_id,
         )
+        await self.list_repository.mark_viewed(item.list_id, current_user_id, item.id)
         return await self._build_item_response(item=item, current_user_id=current_user_id)
+
+    async def _readable_list_id(self, list_id: str, current_user_id: str | None) -> str:
+        user_list = await self._get_list_or_404(list_id)
+        can_read, _, _ = await self._get_list_permissions(
+            user_list=user_list, user_id=current_user_id,
+        )
+        if not can_read:
+            raise HTTPException(status_code=403, detail="List is not accessible")
+        return str(user_list.id)
+
+    async def mark_list_viewed(
+        self, list_id: str, current_user_id: str, payload: ListViewRequest,
+    ) -> None:
+        list_id = await self._readable_list_id(list_id, current_user_id)
+        if payload.item_id is not None:
+            item = await self._get_item_or_404(str(payload.item_id))
+            if item.list_id != list_id:
+                raise HTTPException(status_code=404, detail="List item not found")
+        await self.list_repository.mark_viewed(list_id, current_user_id, payload.item_id)
+
+    async def get_item_tags(
+        self, list_id: str, current_user_id: str | None, source: SourceType | None,
+    ) -> list[str]:
+        list_id = await self._readable_list_id(list_id, current_user_id)
+        return await self.list_repository.get_item_tags(list_id, source)
 
     async def get_list_items(
         self,
         list_id: str,
         current_user_id: Optional[str],
+        query: ListItemsQuery,
     ) -> ListItemsResponse:
-        user_list = await self._get_list_or_404(list_id)
-        can_read, _, _ = await self._get_list_permissions(
-            user_list=user_list,
-            user_id=current_user_id,
-        )
-        if not can_read:
-            raise HTTPException(status_code=403, detail="List is not accessible")
-
-        items = await self.list_repository.list_items(str(user_list.id))
+        list_id = await self._readable_list_id(list_id, current_user_id)
+        items, total = await self.list_repository.get_item_page(list_id, query)
         votes = await self.list_repository.get_votes_for_items([str(item.id) for item in items])
 
         vote_counters: dict[str, dict[str, int]] = {}
@@ -231,7 +234,9 @@ class ListService:
                 )
             )
 
-        return ListItemsResponse(items=result_items)
+        return ListItemsResponse(
+            items=result_items, total=total, page=query.page, page_size=query.page_size,
+        )
 
     async def delete_item(
         self,
@@ -376,7 +381,7 @@ class ListService:
 
         if user_list.owner_id == current_user_id:
             return JoinInviteResponse(
-                list=await self._to_list_summary(user_list, can_add=True, can_remove=True),
+                list=await self.list_repository.get_summary(user_list, current_user_id, can_add=True, can_remove=True),
                 membership=None,
             )
 
@@ -387,8 +392,9 @@ class ListService:
             can_remove=invite.can_remove,
         )
         return JoinInviteResponse(
-            list=await self._to_list_summary(
+            list=await self.list_repository.get_summary(
                 user_list,
+                viewer_id=current_user_id,
                 can_add=member.can_add,
                 can_remove=member.can_remove,
             ),
@@ -681,13 +687,6 @@ class ListService:
         if user_list.owner_id != user_id:
             raise HTTPException(status_code=403, detail="Only owner can perform this action")
 
-    def _validate_source_url(self, url: str) -> None:
-        if not url.startswith(self.ALLOWED_URL_PREFIXES):
-            raise HTTPException(
-                status_code=400,
-                detail="Source is not allowed",
-            )
-
     async def _has_source_duplicate_in_list(self, list_id: str, source_key: str) -> bool:
         existing_items = await self.list_repository.list_items(list_id)
         for existing_item in existing_items:
@@ -738,54 +737,6 @@ class ListService:
         candidate_user_ids.difference_update(voted_user_ids)
         candidate_user_ids.discard(actor_user_id)
         return candidate_user_ids
-
-    async def _to_list_summary(
-        self,
-        user_list: UserList,
-        can_add: bool,
-        can_remove: bool,
-    ) -> ListSummaryResponse:
-        items = await self.list_repository.list_items(str(user_list.id))
-        preview_item_url = self._select_preview_item_url(items)
-
-        return ListSummaryResponse(
-            id=str(user_list.id),
-            name=user_list.name,
-            owner_id=user_list.owner_id,
-            is_public=user_list.is_public,
-            created_at=user_list.created_at,
-            updated_at=user_list.updated_at,
-            items_count=len(items),
-            preview_item_url=preview_item_url,
-            can_add=can_add,
-            can_remove=can_remove,
-        )
-
-    def _select_preview_item_url(self, items: list[ListItem]) -> str | None:
-        if not items:
-            return None
-
-        type_counts = {"steam": 0, "modpack": 0, "other": 0}
-        for item in items:
-            type_counts[self._resolve_item_type(item.url)] += 1
-
-        preferred_type = max(
-            type_counts,
-            key=lambda item_type: (type_counts[item_type], item_type != "other"),
-        )
-
-        for item in items:
-            if self._resolve_item_type(item.url) == preferred_type:
-                return item.url
-
-        return items[0].url
-
-    def _resolve_item_type(self, url: str) -> str:
-        if url.startswith(self.ALLOWED_URL_PREFIXES[0]):
-            return "steam"
-        if url.startswith(self.ALLOWED_URL_PREFIXES[1]):
-            return "modpack"
-        return "other"
 
     def _to_member_response(self, member: ListMember) -> ListMemberResponse:
         return ListMemberResponse(

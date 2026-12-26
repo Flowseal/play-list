@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, Response, status
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, Response, status
 
 from middlewares import AuthMiddleware, OptionalAuthMiddleware
 from models.lists import (
@@ -14,11 +16,14 @@ from models.lists import (
     ListItemCreateRequest,
     ListItemResponse,
     ListItemsResponse,
+    ListItemsQuery,
+    SourceType,
     ItemVotesResponse,
     ListMemberResponse,
     ListMembersResponse,
     ListSummaryResponse,
     ListUpdateRequest,
+    ListViewRequest,
     ShareUserRequest,
     VoteRequest,
 )
@@ -172,14 +177,37 @@ async def add_list_item(
     )
 
 
+@router.post("/lists/{list_id}/view", status_code=status.HTTP_204_NO_CONTENT)
+async def mark_list_viewed(
+    list_id: str,
+    payload: ListViewRequest,
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    await service.mark_list_viewed(list_id, current_user_id, payload)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/lists/{list_id}/items/tags")
+async def get_item_tags(
+    list_id: str,
+    source: SourceType | None = None,
+    current_user_id: str | None = Depends(OptionalAuthMiddleware()),
+    service: ListService = Depends(),
+) -> list[str]:
+    return await service.get_item_tags(list_id, current_user_id, source)
+
+
 @router.get("/lists/{list_id}/items", response_model=ListItemsResponse)
 async def get_list_items(
     list_id: str,
+    query: Annotated[ListItemsQuery, Query()],
     current_user_id: str | None = Depends(OptionalAuthMiddleware()),
     service: ListService = Depends(),
 ):
     return await service.get_list_items(
         list_id=list_id,
+        query=query,
         current_user_id=current_user_id,
     )
 

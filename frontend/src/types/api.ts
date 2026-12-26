@@ -3,6 +3,7 @@ export type ThemeMode = "system" | "light" | "dark";
 export const roleDisplayMap: Record<string, string> = {
   user: "Пользователь",
   admin: "Администратор",
+  moder: "Модератор",
 };
 
 export type UserProfile = {
@@ -36,6 +37,8 @@ export type FollowingListResponse = {
   users: UserProfile[];
 };
 
+export type SourceType = "steam" | "modpack" | "other";
+
 export type ListSummary = {
   id: string;
   name: string;
@@ -44,7 +47,9 @@ export type ListSummary = {
   created_at: string;
   updated_at: string;
   items_count: number;
-  preview_item_url: string | null;
+  new_items_count: number;
+  last_seen_item_id: string | null;
+  source_counts: Record<SourceType, number>;
   can_add: boolean;
   can_remove: boolean;
 };
@@ -61,7 +66,7 @@ export type TrackedList = {
 export type ListItemVoteType = "like" | "dislike";
 
 export type ListItemMetadata = {
-  source_type: "steam" | "modpack" | "other";
+  source_type: SourceType;
   name: string;
   description: string;
   tags: string[];
@@ -88,6 +93,9 @@ export type ListItem = {
 
 export type ListItemsResponse = {
   items: ListItem[];
+  total: number;
+  page: number;
+  page_size: number;
 };
 
 export type ListMember = {

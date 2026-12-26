@@ -13,6 +13,7 @@ from exceptions.auth_exceptions import (
     TokenError,
 )
 from settings import settings
+from .providers import resolve_providers
 
 oauth_states: Dict[str, str] = {}
 
@@ -55,10 +56,11 @@ class AuthService:
         if configured_domain:
             return f"https://{configured_domain}"
 
-        return "http://localhost:5173"
+        return settings.frontend_url.rstrip("/")
 
     async def get_available_providers(self) -> list[AuthProvider]:
-        return await self.auth_repository.get_available_providers()
+        providers = resolve_providers(await self.auth_repository.get_providers(), settings)
+        return list(providers.values())
 
     async def get_oauth_url(self, provider_name: str, request: Request) -> str:
         provider = await self._get_provider_by_name(provider_name)
@@ -99,7 +101,7 @@ class AuthService:
             raise HTTPException(status_code=503, detail="Request to provider failed on server side")
 
     async def _get_provider_by_name(self, provider_name: str) -> AuthProvider:
-        provider = await self.auth_repository.get_active_provider_by_name(provider_name)
+        provider = resolve_providers(await self.auth_repository.get_providers(), settings).get(provider_name)
         if not provider:
             raise ProviderNotFoundError(provider_name)
         return provider
@@ -182,6 +184,11 @@ class AuthService:
             else None
         )
 
+        if not provider_user_id:
+            raise HTTPException(status_code=400, detail="User ID not found in provider response")
+
+        if not username and provider.name == "discord":
+            username = user_data.get("username")
         if not username:
             raise HTTPException(
                 status_code=400, detail="Username not found in provider response"
@@ -194,8 +201,8 @@ class AuthService:
             username=username,
             email=email,
             avatar_url=avatar_url,
-            provider_id=str(provider.id),
-            provider_user_id=str(provider_user_id or ""),
+            provider_id=str(provider.id) if provider.id else f"env:{provider.name}",
+            provider_user_id=str(provider_user_id),
         )
 
     async def validate_refresh_token(self, refresh_token: str) -> User:
