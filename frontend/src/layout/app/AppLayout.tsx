@@ -3,6 +3,7 @@ import { ActionMenu } from "@/components/ui/ActionMenu";
 import { Separator } from "@/components/ui/separator";
 import { useStoreValue } from "@/hooks/useStoreValue";
 import { api } from "@/lib/api";
+import { getNewYearState, subscribeToCalendar } from "@/lib/new-year";
 import { cn } from "@/lib/utils";
 import { getPublicProfilePath, PENDING_INVITE_REDIRECT_KEY, RoutePath } from "@/routes";
 import { rootStore } from "@/stores/root-store";
@@ -18,8 +19,9 @@ import {
   SunMoon,
   Users,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import "./winter.css";
 
 const navItems = [
   { to: RoutePath.Lists, label: "Списки", icon: Library },
@@ -36,6 +38,7 @@ const themes = {
 export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const newYear = useSyncExternalStore(subscribeToCalendar, getNewYearState);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("sidebar") === "collapsed");
   const [unread, setUnread] = useState(0);
   const user = useStoreValue(() => rootStore.sessionStore.user);
@@ -83,7 +86,7 @@ export function AppLayout() {
   const toggleLabel = collapsed ? "Развернуть панель" : "Свернуть панель";
 
   return (
-    <div className="min-h-dvh md:flex">
+    <div className="min-h-dvh md:flex" data-new-year={newYear}>
       <aside
         className={cn(
           "bg-background sticky top-0 z-30 flex items-center justify-between gap-1 border-b px-3 py-2 md:h-dvh md:w-18 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:gap-5 md:overflow-x-hidden md:overflow-y-auto md:border-r md:border-b-0 md:px-4 md:py-5",

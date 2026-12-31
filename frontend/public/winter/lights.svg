@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="32" viewBox="0 0 288 32">
+  <defs>
+    <filter id="bloom" x="-150%" y="-150%" width="400%" height="400%">
+      <feGaussianBlur stdDeviation="3.8"/>
+    </filter>
+    <g id="lamp">
+      <ellipse cy="7" rx="6" ry="7" fill="currentColor" opacity=".34" filter="url(#bloom)"/>
+      <path d="M-2 2C-6 7-2 13 0 13S6 7 2 2Z" fill="currentColor"/>
+      <path d="M-1 5Q-2 7 0 10" fill="none" stroke="#fff" stroke-opacity=".72" stroke-linecap="round"/>
+      <rect x="-2.5" y="-1" width="5" height="4" rx="1" fill="#44605d"/>
+    </g>
+  </defs>
+  <path d="M0 1Q144 29 288 1" stroke="#476865" stroke-width="1.5" fill="none"/>
+  <use href="#lamp" color="#ff6a63" transform="translate(18 4.3) rotate(14)"/>
+  <use href="#lamp" color="#ffbd50" transform="translate(54 9.5) rotate(-8)"/>
+  <use href="#lamp" color="#4ad9b1" transform="translate(90 13) rotate(7)"/>
+  <use href="#lamp" color="#8bbfff" transform="translate(126 14.8) rotate(-12)"/>
+  <use href="#lamp" color="#ffbc51" transform="translate(162 14.8) rotate(5)"/>
+  <use href="#lamp" color="#ff7272" transform="translate(198 13) rotate(12)"/>
+  <use href="#lamp" color="#61dfc1" transform="translate(234 9.5) rotate(-14)"/>
+  <use href="#lamp" color="#ffce6f" transform="translate(270 4.3) rotate(-7)"/>
+</svg>

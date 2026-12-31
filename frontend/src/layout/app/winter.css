@@ -1,0 +1,67 @@
+@media screen and (forced-colors: none) {
+  [data-new-year] {
+    isolation: isolate;
+  }
+
+  [data-new-year]::before {
+    content: "";
+    pointer-events: none;
+    position: fixed;
+    inset: -480px -16px 0;
+    z-index: -1;
+    background: url("/winter/snow.svg") repeat;
+    opacity: 0.48;
+  }
+
+  [data-new-year] > main {
+    background: url("/winter/lights.svg") center top / auto 20px repeat-x;
+  }
+
+  [data-new-year] > aside [data-slot="avatar"]::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    z-index: 1;
+    width: 2rem;
+    height: 1.25rem;
+    top: -0.65rem;
+    left: -0.25rem;
+    background: url("/winter/hat.svg") center / contain no-repeat;
+  }
+
+  @media (min-width: 48rem) {
+    [data-new-year] > main {
+      background-size: auto 32px;
+    }
+
+    @media (min-height: 36rem) {
+      [data-new-year] > aside {
+        background: var(--sidebar) url("/winter/village.svg") 26% calc(100% - 5rem) / 14rem auto no-repeat;
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-new-year]::before {
+      animation:
+        winter-snow 24s linear infinite,
+        winter-drift 6s ease-in-out infinite alternate;
+    }
+
+    [data-new-year="paused"]::before {
+      animation-play-state: paused;
+    }
+  }
+}
+
+@keyframes winter-snow {
+  to {
+    transform: translateY(480px);
+  }
+}
+
+@keyframes winter-drift {
+  to {
+    translate: 14px;
+  }
+}

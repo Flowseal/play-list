@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="224" height="160" viewBox="0 0 112 80" shape-rendering="crispEdges">
+  <defs>
+    <path id="pine" d="M0 0h2v4h1v3h2v3H3v2h2v3h2v2H4v2h2v2h2v3H2v4H0v-4h-6v-3h2v-2h2v-2h-3v-2h2v-3h2v-2h-2V7h2V4h1Z"/>
+    <g id="fir">
+      <use href="#pine" fill="#20445a"/>
+      <path fill="#377889" d="M0 2v7h-3V7h2V4h1M0 12v4h-5v-1h2v-3M0 19v4h-6v-2h2v-2Z"/>
+      <path fill="#afdaee" d="M0 0h2v3H0v2h-1V3h1M-3 7h3v2h-2v1h-1M-3 12h2v2h-1v1h-2v-1h1M-5 20h3v2h-3M3 16h3v1H3Z"/>
+    </g>
+    <g id="window">
+      <path fill="#432e42" d="M0 0h7v8H0z"/>
+      <path fill="#ffae52" d="M1 1h2v6H1zM4 1h2v6H4z"/>
+      <path fill="#ffec96" d="M1 2h2v2H1zM4 2h2v2H4zM1 5h2v1H1zM4 5h2v1H4z"/>
+      <path fill="#badbeb" d="M0 8h7v1H0z"/>
+    </g>
+    <path id="flake" d="M0 0h1v1h1v1H1v1H0V2h-1V1h1Z"/>
+  </defs>
+
+  <!-- A winter night above the tree line. -->
+  <path fill="#ffd782" d="M74 8h6v1h-4v2h-2v6h1v2h3v1h5v-1h2v-1h1v3h-2v2h-3v1h-7v-1h-2v-2h-2v-3h-1v-5h1v-2h2V9h2Z"/>
+  <g fill="#86b9d1">
+    <use href="#flake" x="21" y="12"/><use href="#flake" x="51" y="20"/>
+    <use href="#flake" x="96" y="11"/><use href="#flake" x="60" y="32"/>
+    <path d="M5 26h1v1H5zM29 5h1v1h-1zM59 10h1v1h-1zM81 13h1v1h-1zM25 29h1v1h-1zM12 19h1v1h-1zM105 21h1v1h-1zM66 24h1v1h-1zM46 7h1v1h-1zM55 27h1v1h-1z"/>
+  </g>
+  <g fill="#527e9b" opacity=".55">
+    <use href="#pine" x="1" y="35"/><use href="#pine" x="21" y="32"/>
+    <use href="#pine" x="51" y="36"/><use href="#pine" x="59" y="40"/>
+    <use href="#pine" x="97" y="30"/><use href="#pine" x="111" y="37"/>
+  </g>
+  <use href="#fir" transform="translate(9 26) scale(1.25)"/>
+  <use href="#fir" transform="translate(104 23) scale(1.4)"/>
+  <path fill="#85b3cf" d="M0 54h8v2h10v2h13v-2h16v-2h15v-1h29v2h13v-2h8v10H0Z"/>
+
+  <!-- Cottage, chimney and lit windows. -->
+  <path fill="#83a6bf" opacity=".55" d="M85 34v-4h3v-2h4v-3h-2v-2h-3v2h-2v3h-2v6Z"/>
+  <path fill="#8a4852" d="M83 31h5v11h-5z"/>
+  <path fill="#e1f4ff" d="M82 30h7v2h-7z"/>
+  <path fill="#603b45" d="M62 44h31v17H62z"/>
+  <path fill="#a35443" d="M62 46l10-11 9 11v15H62z"/>
+  <path fill="#e4804d" d="M64 46h14v1H64zM64 50h14v1H64zM64 55h14v1H64z"/>
+  <path fill="#362d46" d="M58 45l13-14h14l12 15v2H81L71 37l-11 11h-2Z"/>
+  <path fill="#79a2c6" d="M71 33h14l11 12H82Z"/>
+  <path fill="#c1e3f4" d="M71 33h14l10 10h-4v1h-2v-2h-4v1h-5Z"/>
+  <path fill="#f3fbff" d="M57 44l13-13h16l3 3H72L60 46h-3Z"/>
+  <path fill="#ffde84" d="M70 41h3v3h-3z"/>
+  <use href="#window" x="64" y="49"/><use href="#window" x="84" y="49"/>
+  <path fill="#482f3b" d="M73 49h6v12h-6z"/>
+  <path fill="#ffbf5d" d="M74 50h4v4h-4zM77 56h1v1h-1z"/>
+  <use href="#fir" x="97" y="36"/>
+  <use href="#fir" x="17" y="39"/>
+  <path fill="#b9ddf1" d="M0 60h8v1h15v-2h12v-1h15v1h17v1h11v-1h11v2h12v-2h11v8h-9v2H88v2H66v2H43v-2H18v-2H7v-2H0Z"/>
+  <path fill="#eaf7ff" d="M0 59h9v1h14v-2h13v-1h14v1h19v1h4v2H54v2H28v1H11v-2H0ZM79 60h13v1h9v-2h11v3h-8v2H86v-1h-7Z"/>
+  <path fill="#7fa7c9" d="M25 63h25v2H25zM76 62h5v1h-5zM80 64h7v1h-7zM77 66h5v1h-5zM66 68h10v1H66z"/>
+
+  <!-- Decorated spruce and presents. -->
+  <path fill="#7c4851" d="M36 52h5v11h-5z"/>
+  <path fill="#154257" d="M37 18h3v4h2v4h2v3h2v3h2v2h-5v2h3v3h3v3h2v2h-5v3h3v3h3v3h3v4h-6v2h-7v1h-8v-1h-7v-2h-5v-4h3v-3h3v-3h3v-3h-5v-2h2v-3h3v-3h3v-2h-5v-2h2v-3h2v-3h2v-4h2Z"/>
+  <path fill="#217360" d="M38 18l9 15h-7v1h-6v-1h-4ZM37 29l13 14h-6v1H33v-1h-6ZM38 39l16 17h-9v1H30v-1h-7Z"/>
+  <path fill="#339a77" d="M38 19v10l-7 3ZM36 33l4 4-10 5h-3ZM35 43l5 4-15 8Z"/>
+  <path fill="#c6ecf5" d="M37 19h3v3h-2v2h-2v-2h1ZM32 30h5v2h-3v1h-4v-1h2ZM42 31h4v2h-4ZM27 41h6v2h-4v1h-3v-2h1ZM42 41h7v2h-4v1h-3ZM25 52h4v2h-2v2h-5v-2h3ZM39 55h6v2h-6ZM49 51h2v2h3v2h-4v-2h-1Z"/>
+  <path fill="#ffc04f" d="M38 10h1v3h4v1h-1v1h-2v2h1v2h-1v-1h-3v1h-1v-2h1v-2h-2v-1h-1v-1h4Z"/>
+  <path fill="#fff3a8" d="M37 13h3v2h-3zM36 26h2v2h-2zM42 29h2v2h-2zM32 37h2v2h-2zM39 39h2v2h-2zM45 37h2v2h-2zM29 50h2v2h-2zM35 52h2v2h-2zM44 50h2v2h-2z"/>
+  <path fill="#ff6761" d="M38 30h3v3h-3zM34 40h3v3h-3zM41 45h3v3h-3zM31 54h3v3h-3zM46 52h3v3h-3z"/>
+  <path fill="#86dafa" d="M40 35h2v2h-2zM33 47h2v2h-2zM38 50h2v2h-2z"/>
+  <path fill="#bb3f4e" d="M24 59h9v7h-9zM48 61h7v5h-7z"/>
+  <path fill="#ff7461" d="M23 58h11v2H23zM47 60h9v2h-9z"/>
+  <path fill="#ffc454" d="M27 58h2v8h-2zM50 60h2v6h-2zM43 58h5v6h-5z"/>
+</svg>
