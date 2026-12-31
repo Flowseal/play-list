@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 
 from models.lists import ListItem, ListItemMetadataResponse
 from repositories.list_item_metadata_repository import ListItemMetadataRepository
@@ -12,11 +12,15 @@ from .list_item_metadata_parser import (
 from .list_item_metadata_reparse_queue import get_list_item_metadata_reparse_queue
 
 
+def _request_parser(request: Request) -> ListItemMetadataParser:
+    return ListItemMetadataParser(getattr(request.app.state, "search_client", None))
+
+
 class ListItemMetadataService:
     def __init__(
         self,
         metadata_repository: ListItemMetadataRepository = Depends(),
-        parser: ListItemMetadataParser = Depends(),
+        parser: ListItemMetadataParser = Depends(_request_parser),
     ):
         self.metadata_repository = metadata_repository
         self.parser = parser
@@ -58,19 +62,17 @@ class ListItemMetadataService:
 
         return self._to_response(metadata, source.normalized_url)
 
-    async def ensure_metadata_for_url(
-        self,
-        url: str,
-        force_reparse: bool = False,
-    ) -> ParsedSourceRef:
+    async def ensure_metadata_for_url(self, url: str) -> ParsedSourceRef:
         source = self.resolve_source(url)
         metadata = await self._get_or_create_metadata(source)
         if metadata is None:
             raise HTTPException(status_code=400, detail="Источник не найден или недоступен.")
 
-        if force_reparse or self._is_stale(metadata.last_parsed_at):
-            await self.request_reparse(source.source_key)
+        if self._is_stale(metadata.last_parsed_at):
+            await self.request_reparse(metadata.item_id)
 
+        if source.source_key != metadata.item_id and metadata.normalized_url:
+            return self.resolve_source(metadata.normalized_url)
         return source
 
     def resolve_source(self, url: str) -> ParsedSourceRef:
@@ -78,12 +80,6 @@ class ListItemMetadataService:
             return self.parser.resolve_source(url)
         except InvalidListItemSourceError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
-
-    def try_get_source_key(self, url: str) -> str | None:
-        try:
-            return self.parser.resolve_source(url).source_key
-        except InvalidListItemSourceError:
-            return None
 
     async def request_reparse(self, source_key: str) -> None:
         await get_list_item_metadata_reparse_queue().enqueue(source_key)

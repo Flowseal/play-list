@@ -2,6 +2,7 @@ import re
 from datetime import datetime, timezone
 
 from beanie import PydanticObjectId
+from bson.regex import Regex
 
 from models.lists import (
     ItemVote,
@@ -17,43 +18,53 @@ from models.lists import (
 )
 
 
-# Stored URLs are normalized by ListItemMetadataParser. Older entries may have a
-# trailing slug or query. Metadata is keyed by steam:<id> or modpack:<slug>.
 SOURCE_PATTERNS = {
     "steam": r"^https://store\.steampowered\.com/app/(\d+)",
     "modpack": r"^https://www\.curseforge\.com/minecraft/modpacks/([^/?#]+)",
+    "modrinth": r"^https://modrinth\.com/modpack/([^/?#]+)",
+    "ftb": r"^https://www\.feed-the-beast\.com/modpacks/(\d+)",
 }
 
 
 def _source_stage() -> dict:
     return {"$set": {"source": {"$switch": {
         "branches": [
-            {"case": {"$regexMatch": {"input": "$url", "regex": pattern}}, "then": source}
-            for source, pattern in SOURCE_PATTERNS.items()
+            {"case": {"$regexMatch": {"input": "$url", "regex": pattern}},
+             "then": "steam" if provider == "steam" else "modpack"}
+            for provider, pattern in SOURCE_PATTERNS.items()
         ],
         "default": "other",
     }}}}
 
 
+def _source_key_stage() -> dict:
+    # Older list items only store the URL. Modrinth project IDs are case-sensitive.
+    branches = []
+    for provider, pattern in SOURCE_PATTERNS.items():
+        match = {"input": "$url", "regex": pattern}
+        identifier = {"$first": "$$ref.captures"}
+        branches.append({
+            "case": {"$regexMatch": match},
+            "then": {"$let": {
+                "vars": {"ref": {"$regexFind": match}},
+                "in": {"$concat": [
+                    provider + ":", {"$toLower": identifier} if provider == "modpack" else identifier,
+                ]},
+            }},
+        })
+    return {"$set": {"source_key": {"$ifNull": [
+        "$source_key", {"$switch": {"branches": branches, "default": None}},
+    ]}}}
+
+
 def _item_pipeline(list_id: str, source: SourceType | None, with_metadata: bool) -> list:
     pipeline = [{"$match": {"list_id": list_id}}]
-    if source or with_metadata:
-        pipeline.append(_source_stage())
     if source:
+        pipeline.append(_source_stage())
         pipeline.append({"$match": {"source": source}})
     if with_metadata:
         pipeline.extend([
-            {"$set": {"ref": {"$switch": {
-                "branches": [
-                    {"case": {"$eq": ["$source", kind]},
-                     "then": {"$regexFind": {"input": "$url", "regex": pattern}}}
-                    for kind, pattern in SOURCE_PATTERNS.items()
-                ],
-                "default": None,
-            }}}},
-            {"$set": {"source_key": {"$concat": [
-                "$source", ":", {"$toLower": {"$first": "$ref.captures"}},
-            ]}}},
+            _source_key_stage(),
             {"$lookup": {
                 "from": "list_item_metadata",
                 "localField": "source_key",
@@ -159,7 +170,7 @@ class ListRepository:
             markers = {view["list_id"]: view["last_seen_item_id"] async for view in views}
         if markers:
             newer = await ListItem.get_pymongo_collection().aggregate([
-                {"$match": {"$or": [
+                {"$match": {"added_by_user_id": {"$ne": viewer_id}, "$or": [
                     {"list_id": list_id, "_id": {"$gt": marker}}
                     for list_id, marker in markers.items()
                 ]}},
@@ -229,8 +240,19 @@ class ListRepository:
         await member.delete()
         return True
 
-    async def create_item(self, list_id: str, url: str, added_by_user_id: str) -> ListItem:
-        item = ListItem(list_id=list_id, url=url, added_by_user_id=added_by_user_id)
+    async def lists_containing(self, list_ids: list[str], urls: list[str]) -> dict[str, list[str]]:
+        if not list_ids or not urls:
+            return {}
+        legacy = [Regex("^" + re.escape(url) + "[/?#]") for url in urls]
+        cursor = await ListItem.get_pymongo_collection().aggregate([
+            {"$match": {"list_id": {"$in": list_ids}, "url": {"$in": [*urls, *legacy]}}},
+            _source_key_stage(),
+            {"$group": {"_id": "$source_key", "lists": {"$addToSet": "$list_id"}}},
+        ])
+        return {row["_id"]: row["lists"] async for row in cursor}
+
+    async def create_item(self, list_id: str, url: str, source_key: str, added_by_user_id: str) -> ListItem:
+        item = ListItem(list_id=list_id, url=url, source_key=source_key, added_by_user_id=added_by_user_id)
         await item.insert()
         await self.touch_list(list_id)
         return item

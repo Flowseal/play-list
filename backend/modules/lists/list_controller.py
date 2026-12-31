@@ -21,6 +21,8 @@ from models.lists import (
     ItemVotesResponse,
     ListMemberResponse,
     ListMembersResponse,
+    ListMembershipRequest,
+    ListMembershipResponse,
     ListSummaryResponse,
     ListUpdateRequest,
     ListViewRequest,
@@ -38,6 +40,15 @@ async def get_my_lists(
     service: ListService = Depends(),
 ):
     return await service.get_my_lists(current_user_id=current_user_id)
+
+
+@router.post("/lists/membership", response_model=ListMembershipResponse)
+async def get_list_membership(
+    payload: ListMembershipRequest,
+    current_user_id: str = Depends(AuthMiddleware()),
+    service: ListService = Depends(),
+):
+    return await service.get_list_membership(current_user_id, payload.urls)
 
 
 @router.post("/lists/invites/{token}/join", response_model=JoinInviteResponse)

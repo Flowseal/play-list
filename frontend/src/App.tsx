@@ -21,6 +21,10 @@ const router = createBrowserRouter([
         Component: ListsPage,
       },
       {
+        path: RoutePath.Search,
+        lazy: async () => ({ Component: (await import("@/pages/search/SearchPage")).SearchPage }),
+      },
+      {
         path: RoutePath.ListDetails,
         lazy: async () => ({ Component: (await import("@/pages/lists/ListDetailsPage")).ListDetailsPage }),
       },

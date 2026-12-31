@@ -3,6 +3,7 @@ from typing import Optional
 from uuid import uuid4
 
 from fastapi import Depends, HTTPException
+from pymongo.errors import DuplicateKeyError
 
 from models.lists import (
     InviteCreateRequest,
@@ -25,6 +26,7 @@ from models.lists import (
     ListMember,
     ListMemberResponse,
     ListMembersResponse,
+    ListMembershipResponse,
     ListSummaryResponse,
     ListUpdateRequest,
     ListViewRequest,
@@ -85,6 +87,17 @@ class ListService:
             visible.append((user_list, membership.can_add, membership.can_remove))
         return ListCollectionResponse(lists=await self.list_repository.get_summaries(visible, current_user_id))
 
+    async def get_list_membership(self, current_user_id: str, urls: list[str]) -> ListMembershipResponse:
+        refs = {url: self.metadata_service.resolve_source(url) for url in dict.fromkeys(urls)}
+        lists = await self.list_repository.get_owned_lists(current_user_id)
+        matches = await self.list_repository.lists_containing(
+            [str(user_list.id) for user_list in lists],
+            [ref.normalized_url for ref in refs.values()],
+        )
+        return ListMembershipResponse(lists_by_url={
+            url: matches.get(ref.source_key, []) for url, ref in refs.items()
+        })
+
     async def get_list(
         self,
         list_id: str,
@@ -142,24 +155,22 @@ class ListService:
         if not can_read or not can_add:
             raise HTTPException(status_code=403, detail="No rights to add items")
 
-        source = await self.metadata_service.ensure_metadata_for_url(
-            payload.url,
-            force_reparse=True,
-        )
-
-        if await self._has_source_duplicate_in_list(str(user_list.id), source.source_key):
-            await self.metadata_service.request_reparse(source.source_key)
-            raise HTTPException(
-                status_code=409,
-                detail="Этот элемент уже есть в списке.",
+        source = await self.metadata_service.ensure_metadata_for_url(payload.url)
+        list_id = str(user_list.id)
+        matches = await self.list_repository.lists_containing([list_id], [source.normalized_url])
+        duplicate = HTTPException(status_code=409, detail="Этот элемент уже есть в списке.")
+        if matches:
+            raise duplicate
+        try:
+            item = await self.list_repository.create_item(
+                list_id=list_id,
+                url=source.normalized_url,
+                source_key=source.source_key,
+                added_by_user_id=current_user_id,
             )
-
-        item = await self.list_repository.create_item(
-            list_id=str(user_list.id),
-            url=source.normalized_url,
-            added_by_user_id=current_user_id,
-        )
-        await self.list_repository.mark_viewed(item.list_id, current_user_id, item.id)
+        except DuplicateKeyError as error:
+            raise duplicate from error
+        
         return await self._build_item_response(item=item, current_user_id=current_user_id)
 
     async def _readable_list_id(self, list_id: str, current_user_id: str | None) -> str:
@@ -686,14 +697,6 @@ class ListService:
     def _ensure_owner(self, user_list: UserList, user_id: str) -> None:
         if user_list.owner_id != user_id:
             raise HTTPException(status_code=403, detail="Only owner can perform this action")
-
-    async def _has_source_duplicate_in_list(self, list_id: str, source_key: str) -> bool:
-        existing_items = await self.list_repository.list_items(list_id)
-        for existing_item in existing_items:
-            existing_source_key = self.metadata_service.try_get_source_key(existing_item.url)
-            if existing_source_key == source_key:
-                return True
-        return False
 
     async def _can_access_via_notification(
         self,

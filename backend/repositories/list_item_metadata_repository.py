@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 
+from pymongo import ReturnDocument
+
 from models.lists import ListItemMetadata
 
 
@@ -26,42 +28,26 @@ class ListItemMetadataRepository:
         parsed_at: datetime | None = None,
     ) -> ListItemMetadata:
         now = parsed_at or datetime.now(timezone.utc)
-        metadata = await self.get_by_source_key(source_key)
-
-        if metadata:
-            metadata.item_id = source_key
-            metadata.normalized_url = normalized_url
-            metadata.source_type = source_type
-            metadata.name = name
-            metadata.description = description
-            metadata.tags = tags
-            metadata.images = images
-            metadata.background_img = background_img
-            metadata.steam_reviews_percent = steam_reviews_percent
-            metadata.modpack_downloads = modpack_downloads
-            metadata.modpack_minecraft_version = modpack_minecraft_version
-            metadata.last_parsed_at = now
-            metadata.updated_at = now
-            await metadata.save()
-            return metadata
-
-        metadata = ListItemMetadata(
-            item_id=source_key,
-            normalized_url=normalized_url,
-            name=name,
-            source_type=source_type,
-            description=description,
-            tags=tags,
-            images=images,
-            background_img=background_img,
-            steam_reviews_percent=steam_reviews_percent,
-            modpack_downloads=modpack_downloads,
-            modpack_minecraft_version=modpack_minecraft_version,
-            last_parsed_at=now,
-            updated_at=now,
+        row = await ListItemMetadata.get_pymongo_collection().find_one_and_update(
+            {"item_id": source_key},
+            {"$set": {
+                "normalized_url": normalized_url,
+                "name": name,
+                "source_type": source_type,
+                "description": description,
+                "tags": tags,
+                "images": images,
+                "background_img": background_img,
+                "steam_reviews_percent": steam_reviews_percent,
+                "modpack_downloads": modpack_downloads,
+                "modpack_minecraft_version": modpack_minecraft_version,
+                "last_parsed_at": now,
+                "updated_at": now,
+            }},
+            upsert=True,
+            return_document=ReturnDocument.AFTER,
         )
-        await metadata.insert()
-        return metadata
+        return ListItemMetadata.model_validate(row)
 
     async def list_stale_source_keys(self, stale_before: datetime, limit: int = 2000) -> list[str]:
         stale_metadata = await ListItemMetadata.find(

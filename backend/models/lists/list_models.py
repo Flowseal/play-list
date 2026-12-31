@@ -71,6 +71,7 @@ class ListViewRequest(BaseModel):
 class ListItem(Document):
     list_id: str
     url: str
+    source_key: str | None = None
     added_by_user_id: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -79,6 +80,15 @@ class ListItem(Document):
         indexes = [
             IndexModel([("list_id", ASCENDING), ("created_at", DESCENDING), ("_id", DESCENDING)]),
             IndexModel([("list_id", ASCENDING), ("_id", ASCENDING)]),
+            # Older records only have URLs, including occasional duplicates. Enforce
+            # uniqueness on new writes without requiring a destructive migration.
+            IndexModel(
+                [("list_id", ASCENDING), ("source_key", ASCENDING)],
+                unique=True,
+                partialFilterExpression={"source_key": {"$type": "string"}},
+                name="uq_list_item_source",
+            ),
+            IndexModel([("list_id", ASCENDING), ("url", ASCENDING)]),
         ]
 
 
@@ -169,6 +179,14 @@ class InviteCreateRequest(BaseModel):
 
 class ListItemCreateRequest(BaseModel):
     url: str
+
+
+class ListMembershipRequest(BaseModel):
+    urls: list[Annotated[str, Field(min_length=1, max_length=2048)]] = Field(max_length=100)
+
+
+class ListMembershipResponse(BaseModel):
+    lists_by_url: dict[str, list[str]]
 
 
 class VoteRequest(BaseModel):

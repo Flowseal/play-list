@@ -10,6 +10,8 @@ from modules.auth import auth_controller
 from modules.lists import list_controller
 from modules.lists.list_item_metadata_reparse_queue import get_list_item_metadata_reparse_queue
 from modules.notifications import notification_controller
+from modules.search import controller as search_controller
+from modules.search.client import create_client
 from modules.social import social_controller
 from settings import settings
 
@@ -19,9 +21,13 @@ async def lifespan(app: FastAPI):
     await connect_to_mongo()
     reparse_queue = get_list_item_metadata_reparse_queue()
     await reparse_queue.start()
-    yield
-    await reparse_queue.stop()
-    await close_mongo_connection()
+    try:
+        async with create_client() as client:
+            app.state.search_client = client
+            yield
+    finally:
+        await reparse_queue.stop()
+        await close_mongo_connection()
 
 
 def get_application() -> FastAPI:
@@ -29,6 +35,7 @@ def get_application() -> FastAPI:
 
     application.include_router(auth_controller.router)
     application.include_router(list_controller.router)
+    application.include_router(search_controller.router)
     application.include_router(notification_controller.router)
     application.include_router(social_controller.router)
 

@@ -15,6 +15,7 @@ import {
   MoonStar,
   PanelLeftClose,
   PanelLeftOpen,
+  Search,
   Sun,
   SunMoon,
   Users,
@@ -25,6 +26,7 @@ import "./winter.css";
 
 const navItems = [
   { to: RoutePath.Lists, label: "Списки", icon: Library },
+  { to: RoutePath.Search, label: "Поиск", icon: Search },
   { to: RoutePath.Friends, label: "Друзья", icon: Users },
   { to: RoutePath.Notifications, label: "Уведомления", icon: Bell },
 ];
@@ -170,7 +172,7 @@ export function AppLayout() {
       </aside>
 
       <main className="min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-7xl px-4 py-6 md:px-8 md:py-9 xl:px-12">
+        <div className={cn("mx-auto w-full px-4 py-6 md:px-8 md:py-9 xl:px-12", location.pathname === RoutePath.Search ? "max-w-[96rem]" : "max-w-7xl")}>
           <Outlet />
         </div>
       </main>

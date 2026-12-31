@@ -279,8 +279,6 @@ function ListDetails({ listId }: { listId: string }) {
           current && {
             ...current,
             items_count: current.items_count + 1,
-            last_seen_item_id: created.id,
-            new_items_count: 0,
             source_counts: { ...current.source_counts, [source]: current.source_counts[source] + 1 },
           },
       );
@@ -808,8 +806,8 @@ function ListDetails({ listId }: { listId: string }) {
                 required
                 disabled={isSubmittingItem}
                 onChange={(event) => setNewItemUrl(event.target.value)}
-                placeholder="Steam или CurseForge"
-                aria-label="Ссылка на Steam или CurseForge"
+                placeholder="Ссылка на игру или сборку"
+                aria-label="Ссылка на Steam, CurseForge, Modrinth или FTB"
               />
               <Button type="submit" disabled={isSubmittingItem || !newItemUrl.trim()} aria-label="Добавить">
                 <Plus />
@@ -865,6 +863,7 @@ function ListDetails({ listId }: { listId: string }) {
                       );
                     const previous = feed.getItem(index - 1);
                     const showDivider =
+                      listInfo.new_items_count > 0 &&
                       seenId &&
                       !feed.query.has("sort") &&
                       item.id <= seenId &&
